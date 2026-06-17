@@ -218,3 +218,195 @@ CREATE TABLE hoa_don (
     thoi_gian_thanh_toan TIMESTAMPTZ,
     ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- ==============================================================================
+-- 6. HÀM VÀ THỦ TỤC LƯU TRỮ (STORED FUNCTIONS & PROCEDURES)
+-- ==============================================================================
+
+-- Hàm tự động tính toán cước phí vận chuyển dựa trên gói dịch vụ và kích thước/trọng lượng
+CREATE OR REPLACE FUNCTION fn_tinh_cuoc_van_chuyen(
+    p_ma_loai_dich_vu UUID,
+    p_trong_luong_kg NUMERIC,
+    p_chieu_dai_cm REAL,
+    p_chieu_rong_cm REAL,
+    p_chieu_cao_cm REAL,
+    OUT r_tong_truoc_thue NUMERIC(12,2),
+    OUT r_thue NUMERIC(12,2),
+    OUT r_tong_tien NUMERIC(12,2)
+)
+AS $$
+DECLARE
+    v_gia_co_ban NUMERIC(10,2);
+    v_trong_luong_the_tich NUMERIC(10,2);
+    v_trong_luong_tinh_cuoc NUMERIC(10,2);
+BEGIN
+    -- 1. Lấy giá cơ bản của dịch vụ
+    SELECT gia_co_ban INTO v_gia_co_ban FROM loai_dich_vu WHERE ma_loai_dich_vu = p_ma_loai_dich_vu;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Mã loại dịch vụ không tồn tại';
+    END IF;
+
+    -- 2. Tính trọng lượng quy đổi thể tích (dài * rộng * cao) / 5000 (chuẩn quy đổi logistics)
+    IF p_chieu_dai_cm IS NOT NULL AND p_chieu_rong_cm IS NOT NULL AND p_chieu_cao_cm IS NOT NULL THEN
+        v_trong_luong_the_tich := (p_chieu_dai_cm * p_chieu_rong_cm * p_chieu_cao_cm) / 5000.0;
+    ELSE
+        v_trong_luong_the_tich := 0;
+    END IF;
+
+    -- 3. Trọng lượng tính cước là giá trị lớn nhất giữa trọng lượng thực tế và trọng lượng quy đổi
+    v_trong_luong_tinh_cuoc := GREATEST(p_trong_luong_kg, v_trong_luong_the_tich);
+
+    -- 4. Giá trước thuế = Giá cơ bản + (Trọng lượng tính cước * Phụ thu 5,000đ/kg)
+    r_tong_truoc_thue := v_gia_co_ban + (v_trong_luong_tinh_cuoc * 5000.00);
+    r_thue := r_tong_truoc_thue * 0.10; -- VAT 10%
+    r_tong_tien := r_tong_truoc_thue + r_thue;
+END;
+$$ LANGUAGE plpgsql;
+
+-- ==============================================================================
+-- 7. TRÌNH KÍCH HOẠT (TRIGGERS)
+-- ==============================================================================
+
+-- Trigger 1: Tự động tính cước và tạo hóa đơn (hoa_don) khi tạo vận đơn mới (van_don)
+CREATE OR REPLACE FUNCTION trg_tu_dong_tao_hoa_don()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_tong_truoc_thue NUMERIC(12,2);
+    v_thue NUMERIC(12,2);
+    v_tong_tien NUMERIC(12,2);
+BEGIN
+    SELECT r_tong_truoc_thue, r_thue, r_tong_tien
+    INTO v_tong_truoc_thue, v_thue, v_tong_tien
+    FROM fn_tinh_cuoc_van_chuyen(NEW.ma_loai_dich_vu, NEW.trong_luong_kg, NEW.chieu_dai_cm, NEW.chieu_rong_cm, NEW.chieu_cao_cm);
+
+    INSERT INTO hoa_don (ma_van_don, ma_khach_hang, tong_truoc_thue, thue, tong_tien, trang_thai, han_thanh_toan, ngay_tao)
+    VALUES (NEW.ma_van_don, NEW.ma_khach_hang, v_tong_truoc_thue, v_thue, v_tong_tien, 'chua_thanh_toan', (NEW.ngay_tao::date + 7), NEW.ngay_tao);
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER t_tu_dong_tao_hoa_don
+AFTER INSERT ON van_don
+FOR EACH ROW
+EXECUTE FUNCTION trg_tu_dong_tao_hoa_don();
+
+
+-- Trigger 2: Tự động cập nhật ngay_giao_thuc_te khi vận đơn đổi sang trạng thái 'da_giao'
+CREATE OR REPLACE FUNCTION trg_cap_nhat_ngay_giao()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.trang_thai = 'da_giao' AND (OLD.trang_thai IS NULL OR OLD.trang_thai != 'da_giao') THEN
+        NEW.ngay_giao_thuc_te := CURRENT_TIMESTAMP;
+    ELSIF NEW.trang_thai != 'da_giao' AND OLD.trang_thai = 'da_giao' THEN
+        NEW.ngay_giao_thuc_te := NULL;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER t_cap_nhat_ngay_giao
+BEFORE UPDATE ON van_don
+FOR EACH ROW
+EXECUTE FUNCTION trg_cap_nhat_ngay_giao();
+
+
+-- Trigger 3: Tự động ghi vết hành trình (su_kien_theo_doi) khi trạng thái đơn hàng thay đổi
+CREATE OR REPLACE FUNCTION trg_tu_dong_ghi_su_kien()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_trang_thai_td dm_trang_thai_theo_doi;
+    v_mo_ta_vi_tri VARCHAR(300);
+    v_ghi_chu TEXT;
+BEGIN
+    -- Ánh xạ trạng thái vận đơn sang trạng thái hành trình
+    IF NEW.trang_thai = 'cho_xu_ly' THEN
+        v_trang_thai_td := 'da_tiep_nhan';
+        v_mo_ta_vi_tri := 'Hệ thống tiếp nhận';
+        v_ghi_chu := 'Đơn hàng khởi tạo thành công và đang chờ bốc xếp.';
+    ELSIF NEW.trang_thai = 'dang_van_chuyen' THEN
+        v_trang_thai_td := 'dang_trung_chuyen';
+        v_mo_ta_vi_tri := 'Đang di chuyển';
+        v_ghi_chu := 'Đơn hàng đã được xếp lên xe và bắt đầu chặng di chuyển.';
+    ELSIF NEW.trang_thai = 'da_giao' THEN
+        v_trang_thai_td := 'da_giao';
+        v_mo_ta_vi_tri := NEW.dia_chi_nhan;
+        v_ghi_chu := 'Đơn hàng đã được ký nhận thành công bởi người nhận.';
+    ELSE
+        RETURN NEW; -- Bỏ qua nếu trạng thái khác không nằm trong enum theo dõi
+    END IF;
+
+    -- Chỉ ghi nhận sự kiện nếu trạng thái có sự thay đổi thực sự
+    IF (TG_OP = 'INSERT') OR (OLD.trang_thai IS NULL OR OLD.trang_thai != NEW.trang_thai) THEN
+        INSERT INTO su_kien_theo_doi (ma_van_don, trang_thai, vi_do, kinh_do, mo_ta_vi_tri, thoi_gian_su_kien, ghi_chu)
+        VALUES (NEW.ma_van_don, v_trang_thai_td, NULL, NULL, v_mo_ta_vi_tri, CURRENT_TIMESTAMP, v_ghi_chu);
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER t_tu_dong_ghi_su_kien
+AFTER INSERT OR UPDATE OF trang_thai ON van_don
+FOR EACH ROW
+EXECUTE FUNCTION trg_tu_dong_ghi_su_kien();
+
+
+-- ==============================================================================
+-- 8. KHUNG NHÌN (VIEWS)
+-- ==============================================================================
+
+-- View 1: Chi tiết hành trình chặng của đơn hàng (Đơn giản hóa câu lệnh truy vết JOIN)
+CREATE OR REPLACE VIEW v_hanh_trinh_chi_tiet AS
+SELECT 
+    v.ma_theo_doi,
+    v.trang_thai AS trang_thai_don_hang,
+    c.ma_chang,
+    c.loai_chang,
+    c.trang_thai AS trang_thai_chuyen_xe,
+    COALESCE(k_di.ten_kho, 'Địa chỉ người gửi (First Mile)') AS diem_xuat_phat,
+    COALESCE(k_den.ten_kho, 'Địa chỉ người nhận (Last Mile)') AS diem_den,
+    p.bien_so AS xe_van_chuyen,
+    t.ho_ten AS ten_tai_xe,
+    c.thoi_gian_khoi_hanh,
+    c.thoi_gian_den
+FROM van_don v
+JOIN chi_tiet_chang ct ON v.ma_van_don = ct.ma_van_don
+JOIN chang_van_chuyen c ON ct.ma_chang = c.ma_chang
+LEFT JOIN kho k_di ON c.ma_kho_xuat_phat = k_di.ma_kho
+LEFT JOIN kho k_den ON c.ma_kho_dich = k_den.ma_kho
+LEFT JOIN phuong_tien p ON c.ma_phuong_tien = p.ma_phuong_tien
+LEFT JOIN tai_xe t ON c.ma_tai_xe = t.ma_tai_xe;
+
+-- View 2: Tổng hợp báo cáo tài chính & doanh thu đối soát theo khách hàng
+CREATE OR REPLACE VIEW v_bao_cao_doanh_thu_khach_hang AS
+SELECT 
+    k.ma_khach_hang,
+    k.ho_ten,
+    k.ten_cong_ty,
+    k.loai_khach_hang,
+    COUNT(h.ma_hoa_don) AS tong_so_hoa_don,
+    COALESCE(SUM(h.tong_truoc_thue), 0) AS tong_doanh_thu_chua_thue,
+    COALESCE(SUM(h.thue), 0) AS tong_thue_vat,
+    COALESCE(SUM(h.tong_tien), 0) AS tong_doanh_thu_da_thue,
+    COUNT(CASE WHEN h.trang_thai = 'da_thanh_toan' THEN 1 END) AS so_hoa_don_da_tra,
+    COUNT(CASE WHEN h.trang_thai = 'chua_thanh_toan' THEN 1 END) AS so_hoa_don_chua_tra,
+    COUNT(CASE WHEN h.trang_thai = 'qua_han' THEN 1 END) AS so_hoa_don_qua_han
+FROM khach_hang k
+LEFT JOIN hoa_don h ON k.ma_khach_hang = h.ma_khach_hang
+GROUP BY k.ma_khach_hang, k.ho_ten, k.ten_cong_ty, k.loai_khach_hang;
+
+
+-- ==============================================================================
+-- 9. CHỈ MỤC TỐI ƯU HIỆU NĂNG (INDEXES)
+-- ==============================================================================
+
+-- Tối ưu hóa các phép toán JOIN trên khóa ngoại
+CREATE INDEX idx_van_don_khach_hang ON van_don(ma_khach_hang);
+CREATE INDEX idx_van_don_dich_vu ON van_don(ma_loai_dich_vu);
+CREATE INDEX idx_hoa_don_khach_hang ON hoa_don(ma_khach_hang);
+CREATE INDEX idx_chi_tiet_chang_van_don ON chi_tiet_chang(ma_van_don);
+CREATE INDEX idx_chi_tiet_chang_chang ON chi_tiet_chang(ma_chang);
+
+-- Tối ưu hóa việc sắp xếp timeline sự kiện hành trình
+CREATE INDEX idx_su_kien_thoi_gian ON su_kien_theo_doi(thoi_gian_su_kien);

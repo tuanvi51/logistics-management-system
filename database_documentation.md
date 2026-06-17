@@ -196,3 +196,66 @@ Quản lý dòng tiền, thuế và trạng thái công nợ đối soát của 
 | **van_don** | `1` | tracked by | `N` | **su_kien_theo_doi** | Một vận đơn có một timeline lưu lịch sử hành trình gồm nhiều sự kiện khác nhau. | `su_kien_theo_doi.ma_van_don` |
 | **van_don** | `1` | flags | `N` | **su_co** | Một vận đơn có thể bị đánh dấu nhiều vụ việc sự cố phát sinh. | `su_co.ma_van_don` |
 | **chang_van_chuyen**| `1` | occurs on | `N` | **su_co** | Sự cố phát sinh có thể diễn ra trên một chặng xe cụ thể. | `su_co.ma_chang` |
+
+---
+
+## III. CÁC TÍNH NĂNG NÂNG CAO & TỐI ƯU HÓA HỆ THỐNG CSDL (DBMS FEATURES)
+
+Nhằm đáp ứng yêu cầu nâng cao về tự động hóa nghiệp vụ và tối ưu hóa hiệu năng, hệ thống tích hợp thêm các cấu trúc hàm thủ tục, trigger, view và chỉ mục index dưới đây:
+
+### 1. Hàm thủ tục lưu trữ (Stored Functions)
+*   `fn_tinh_cuoc_van_chuyen(ma_loai_dich_vu, trong_luong_kg, chieu_dai_cm, chieu_rong_cm, chieu_cao_cm)`: 
+    *   *Mục đích:* Tự động tính cước dựa trên biểu giá cơ bản và trọng lượng tính cước (sử dụng trọng lượng thực tế hoặc quy đổi thể tích theo công thức chuẩn logistics `(dài * rộng * cao) / 5000` tùy theo giá trị nào lớn hơn).
+    *   *Kết quả đầu ra:* Gồm tiền cước trước thuế, tiền thuế VAT (10%), và tổng cộng tiền phải trả đã bao gồm thuế.
+
+### 2. Trình kích hoạt tự động (Triggers)
+*   `t_tu_dong_tao_hoa_don` (Kích hoạt `AFTER INSERT` trên bảng `van_don`):
+    *   *Mục đích:* Khi khách hàng tạo vận đơn, trigger tự động gọi hàm `fn_tinh_cuoc_van_chuyen` để tính tiền và tự động chèn một bản ghi hóa đơn tương ứng vào bảng `hoa_don` với trạng thái `'chua_thanh_toan'` và hạn trả tiền là 7 ngày sau ngày tạo đơn.
+*   `t_cap_nhat_ngay_giao` (Kích hoạt `BEFORE UPDATE` trên bảng `van_don`):
+    *   *Mục đích:* Khi trạng thái đơn hàng chuyển sang `'da_giao'`, trigger tự động điền `ngay_giao_thuc_te = CURRENT_TIMESTAMP`. Nếu chuyển về trạng thái khác, ngày giao thực tế tự reset về `NULL`.
+*   `t_tu_dong_ghi_su_kien` (Kích hoạt `AFTER INSERT OR UPDATE` trên bảng `van_don`):
+    *   *Mục đích:* Đồng bộ trạng thái đơn hàng với bảng dòng lịch sử hành trình. Khi trạng thái đơn hàng đổi sang `'cho_xu_ly'`, `'dang_van_chuyen'` hoặc `'da_giao'`, trigger tự động chèn bản ghi tương ứng vào bảng `su_kien_theo_doi`.
+
+### 3. Khung nhìn (Views)
+*   `v_hanh_trinh_chi_tiet`:
+    *   *Mục đích:* JOIN bảng Vận đơn qua bảng trung gian Nhiều - Nhiều [chi_tiet_chang](file:///d:/DBLAB/Prj/CreateTable.sql#L175) để hiển thị chi tiết hành trình chặng (bao gồm xe, tài xế lái xe, tên kho xuất phát, tên kho đích). Giúp rút gọn câu lệnh SELECT truy vết từ 6 bảng còn 1 bảng view duy nhất.
+*   `v_bao_cao_doanh_thu_khach_hang`:
+    *   *Mục đích:* Tổng hợp nhanh doanh thu trước thuế, thuế VAT, tổng tiền sau thuế, số lượng hóa đơn đã trả, chưa trả và quá hạn của từng khách hàng phục vụ công việc đối soát.
+
+### 4. Chỉ mục hiệu năng (Indexes)
+Nhằm tăng tốc các truy vấn JOIN phức tạp và các bộ sắp xếp, hệ thống thiết lập thêm các chỉ mục:
+*   `idx_van_don_khach_hang` trên `van_don(ma_khach_hang)`
+*   `idx_van_don_dich_vu` trên `van_don(ma_loai_dich_vu)`
+*   `idx_hoa_don_khach_hang` trên `hoa_don(ma_khach_hang)`
+*   `idx_chi_tiet_chang_van_don` trên `chi_tiet_chang(ma_van_don)`
+*   `idx_chi_tiet_chang_chang` trên `chi_tiet_chang(ma_chang)`
+*   `idx_su_kien_thoi_gian` trên `su_kien_theo_doi(thoi_gian_su_kien)`
+
+---
+
+## IV. HƯỚNG DẪN SỬ DỤNG CÁC ỨNG DỤNG BỔ TRỢ (BONUS FEATURES)
+
+Dự án phát triển thêm hai ứng dụng bổ trợ bằng ngôn ngữ Python để chứng minh khả năng kết nối cơ sở dữ liệu và cung cấp giao diện quản trị trực quan:
+
+### 1. Ứng dụng giao diện đồ họa Desktop (GUI Application)
+*   **File nguồn:** [gui_app.py](file:///d:/DBLAB/Prj/gui_app.py)
+*   **Mục đích:** Ứng dụng Desktop viết bằng thư viện `Tkinter` mặc định của Python, kết nối trực tiếp đến PostgreSQL để phục vụ công tác quản trị bưu cục.
+*   **Chức năng chính:**
+    *   *Form Kết nối:* Nhập các thông tin IP, Port, DB Name, User, Password kết nối động đến cơ sở dữ liệu.
+    *   *Tra cứu đơn hàng (Tracking):* Nhập mã tracking (ví dụ: `VĐ-HN-HCMC-001`) để hiển thị trực quan thông tin gói hàng và danh sách các sự kiện timeline lịch sử hành trình được tải trực tiếp từ DB.
+    *   *Đối soát hóa đơn (Finance):* Hiển thị bảng danh sách các hóa đơn, người gửi, số tiền trước thuế, VAT, tổng cước và trạng thái công nợ.
+    *   *Hiệu suất nhân sự (Drivers):* Bảng thống kê xếp hạng số chuyến đi đã hoàn thành và số giờ lái thực tế của các tài xế trong hệ thống.
+*   **Cách khởi chạy:**
+    ```bash
+    python gui_app.py
+    ```
+
+### 2. Công cụ kiểm thử hiệu năng tự động (Benchmark CLI Tool)
+*   **File nguồn:** [benchmark.py](file:///d:/DBLAB/Prj/benchmark.py)
+*   **Mục đích:** Đo đạc tự động tốc độ phản hồi trung bình của 5 câu truy vấn nghiệp vụ và xuất tài liệu phân tích hiệu năng [performance_report.md](file:///d:/DBLAB/Prj/performance_report.md).
+*   **Cách khởi chạy:**
+    ```bash
+    python benchmark.py
+    ```
+
+

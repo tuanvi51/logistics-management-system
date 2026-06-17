@@ -5,6 +5,8 @@
 -- ==============================================================================
 
 -- 1. LÀM SẠCH DATABASE TRƯỚC KHI CHÈN MỚI
+ALTER TABLE van_don DISABLE TRIGGER ALL;
+
 TRUNCATE TABLE chi_tiet_chang CASCADE;
 TRUNCATE TABLE hoa_don CASCADE;
 TRUNCATE TABLE su_co CASCADE;
@@ -306,4 +308,6 @@ INSERT INTO su_co (ma_van_don, ma_chang, loai_su_co, mo_ta, muc_do, trang_thai, 
 -- Sự cố 5: khac, cao, dang_xu_ly (Sự cố tại Kho không thuộc Chặng nào - ma_chang = NULL)
 ((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HCMC-CT-015'), NULL, 'khac', 'Kiện hàng bị ngập nước cục bộ trong kho bãi do rò rỉ đường ống nước của bưu cục.', 'cao', 'dang_xu_ly', CURRENT_TIMESTAMP - INTERVAL '2 days', NULL);
 
-END ;
+-- KÍCH HOẠT LẠI TRIGGERS SAU KHI NẠP DỮ LIỆU XONG
+ALTER TABLE van_don ENABLE TRIGGER ALL;
+
