@@ -1,10 +1,32 @@
 # TÀI LIỆU THIẾT KẾ CƠ SỞ DỮ LIỆU HỆ THỐNG LOGISTICS
 
-Tài liệu này tổng hợp toàn bộ danh sách các bảng thực thể, thuộc tính và các mối quan hệ (cardinality) trong hệ thống cơ sở dữ liệu Logistics để đội ngũ phát triển (teammate) đối chiếu và kiểm tra.
+Tài liệu này tổng hợp bối cảnh, yêu cầu hệ thống và chi tiết thiết kế các bảng thực thể, thuộc tính, mối quan hệ trong hệ thống cơ sở dữ liệu Logistics.
 
 ---
 
-## I. DANH SÁCH CÁC BẢNG THỰC THỂ (11 BẢNG)
+## I. TIÊU ĐIỂM DỰ ÁN & YÊU CẦU NGHIỆP VỤ (PROJECT PROPOSAL & FOCUS DESCRIPTION)
+
+### 1. Tên dự án (Project Title)
+**Hệ thống Quản lý Vận chuyển và Logistics (Logistics Management System - LMS)**
+
+### 2. Bối cảnh dự án (Project Context)
+Trong thời đại thương mại điện tử bùng nổ, logistics đóng vai trò là mạch máu kết nối giữa người bán và người mua. Một hệ thống logistics hiệu quả đòi hỏi sự phối hợp chặt chẽ giữa nhiều thực thể động: khách hàng gửi hàng, phương tiện vận tải (xe máy, xe tải, container), đội ngũ tài xế chạy ca, hệ thống kho bãi phân loại (kho tổng miền, kho trung chuyển, bưu cục địa phương), hành trình vận chuyển đa chặng, và quy trình xử lý sự cố phát sinh. Để giải quyết bài toán này, dự án tập trung xây dựng cơ sở dữ liệu quan hệ tối ưu hóa quy trình lưu trữ, tự động hóa tính cước và hóa đơn, theo dõi hành trình đơn hàng theo thời gian thực (tracking timeline) và thống kê hiệu suất hoạt động của tài xế/phương tiện.
+
+### 3. Mô tả hệ thống (Project Description)
+Hệ thống LMS cho phép:
+*   **Khách hàng:** Đăng ký tài khoản, gửi yêu cầu vận chuyển (tạo vận đơn) với các thông số vật lý (trọng lượng, dài, rộng, cao), lựa chọn gói dịch vụ (Hỏa Tốc, Nhanh, Tiết Kiệm), tự động nhận hóa đơn cước và theo dõi chi tiết lịch sử di chuyển của đơn hàng bằng mã tracking.
+*   **Nhân viên Điều phối / Admin:** Quản lý tài xế, phương tiện và bưu cục; lập kế hoạch phân bổ đơn hàng lên các chặng xe vận chuyển; theo dõi và xử lý các sự cố phát sinh trên đường đi hoặc tại kho bãi; đối soát công nợ hóa đơn với khách hàng doanh nghiệp và cá nhân.
+*   **Bưu tá / Tài xế:** Quản lý lịch trình chặng xe được giao, cập nhật trạng thái quét mã bốc xếp hàng hóa lên/xuống xe, đổi trạng thái giao hàng thành công để đóng mốc thời gian thực tế.
+
+### 4. Yêu cầu chức năng chính (Core System Requirements)
+*   **Tự động hóa tính cước:** Hệ thống tự động quy đổi kích thước sang trọng lượng thể tích quy chuẩn (IATA) và áp dụng biểu giá cước của gói dịch vụ để tính hóa đơn cước phí ngay khi tạo vận đơn.
+*   **Theo dõi hành trình theo thời gian thực (Tracking Journey):** Lưu vết chi tiết từng sự kiện bốc xếp, trung chuyển giữa các bưu cục kèm tọa độ GPS và mốc thời gian để vẽ nên timeline hành trình bưu gửi.
+*   **Quản lý sự cố & Đối soát trách nhiệm:** Ghi nhận sự cố bất thường (mưa ẩm, hỏng hóc, thất lạc) trên từng chặng xe cụ thể để quy trách nhiệm cho phương tiện và tài xế đang vận hành chặng đó.
+*   **Báo cáo & Thống kê:** Tổng hợp doanh thu, công nợ hóa đơn theo từng đối tượng khách hàng; xếp hạng hiệu suất làm việc của tài xế dựa trên số chặng hoàn thành và số giờ lái thực tế.
+
+---
+
+## II. DANH SÁCH CÁC BẢNG THỰC THỂ (11 BẢNG)
 
 ### 1. Bảng `khach_hang` (Khách hàng)
 Lưu trữ thông tin định danh và địa chỉ liên hệ của người gửi hàng.
@@ -139,7 +161,7 @@ Lưu vết toàn bộ lịch sử quét mã bưu gửi để vẽ timeline hành
 
 *   `ma_su_kien` (UUID, Primary Key): Khóa chính tự động sinh.
 *   `ma_van_don` (UUID, Foreign Key, NOT NULL): Kiện hàng được theo dõi.
-*   `trang_thai` (ENUM, NOT NULL): Cột mốc trạng thái (`da_tiep_nhan`, `dang_trung_chuyen`, `dang_giao`, `da_giao`).
+*   `trang_thai` (ENUM, NOT NULL): Cột mốc trạng thái (`da_tiep_nhan`, `dang_trung_chuyen`, `dang_giao`, `da_giao`, `that_lac`, `hoan_hang`).
 *   `vi_do` (DOUBLE PRECISION): Tọa độ định vị lúc quét mã.
 *   `kinh_do` (DOUBLE PRECISION): Tọa độ định vị lúc quét mã.
 *   `mo_ta_vi_tri` (VARCHAR(300)): Tên bưu cục hoặc khu vực diễn ra sự kiện.
@@ -179,7 +201,7 @@ Quản lý dòng tiền, thuế và trạng thái công nợ đối soát của 
 
 ---
 
-## II. CHI TIẾT MỐI QUAN HỆ GIỮA CÁC THỰC THỂ
+## III. CHI TIẾT MỐI QUAN HỆ GIỮA CÁC THỰC THỂ
 
 | Thực thể nguồn | Bản số nguồn | Mối quan hệ | Bản số đích | Thực thể đích | Diễn giải nghiệp vụ | Khóa ngoại biểu diễn |
 | :--- | :---: | :---: | :---: | :--- | :--- | :--- |
@@ -199,7 +221,7 @@ Quản lý dòng tiền, thuế và trạng thái công nợ đối soát của 
 
 ---
 
-## III. CÁC TÍNH NĂNG NÂNG CAO & TỐI ƯU HÓA HỆ THỐNG CSDL (DBMS FEATURES)
+## IV. CÁC TÍNH NĂNG NÂNG CAO & TỐI ƯU HÓA HỆ THỐNG CSDL (DBMS FEATURES)
 
 Nhằm đáp ứng yêu cầu nâng cao về tự động hóa nghiệp vụ và tối ưu hóa hiệu năng, hệ thống tích hợp thêm các cấu trúc hàm thủ tục, trigger, view và chỉ mục index dưới đây:
 
@@ -214,7 +236,7 @@ Nhằm đáp ứng yêu cầu nâng cao về tự động hóa nghiệp vụ và
 *   `t_cap_nhat_ngay_giao` (Kích hoạt `BEFORE UPDATE` trên bảng `van_don`):
     *   *Mục đích:* Khi trạng thái đơn hàng chuyển sang `'da_giao'`, trigger tự động điền `ngay_giao_thuc_te = CURRENT_TIMESTAMP`. Nếu chuyển về trạng thái khác, ngày giao thực tế tự reset về `NULL`.
 *   `t_tu_dong_ghi_su_kien` (Kích hoạt `AFTER INSERT OR UPDATE` trên bảng `van_don`):
-    *   *Mục đích:* Đồng bộ trạng thái đơn hàng với bảng dòng lịch sử hành trình. Khi trạng thái đơn hàng đổi sang `'cho_xu_ly'`, `'dang_van_chuyen'` hoặc `'da_giao'`, trigger tự động chèn bản ghi tương ứng vào bảng `su_kien_theo_doi`.
+    *   *Mục đích:* Đồng bộ trạng thái đơn hàng với bảng dòng lịch sử hành trình. Khi trạng thái đơn hàng đổi sang `'cho_xu_ly'`, `'dang_van_chuyen'`, `'da_giao'`, `'that_lac'` hoặc `'hoan_hang'`, trigger tự động chèn bản ghi tương ứng vào bảng `su_kien_theo_doi`.
 
 ### 3. Khung nhìn (Views)
 *   `v_hanh_trinh_chi_tiet`:
@@ -233,7 +255,7 @@ Nhằm tăng tốc các truy vấn JOIN phức tạp và các bộ sắp xếp, 
 
 ---
 
-## IV. HƯỚNG DẪN SỬ DỤNG CÁC ỨNG DỤNG BỔ TRỢ (BONUS FEATURES)
+## V. HƯỚNG DẪN SỬ DỤNG CÁC ỨNG DỤNG BỔ TRỢ (BONUS FEATURES)
 
 Dự án phát triển thêm hai ứng dụng bổ trợ bằng ngôn ngữ Python để chứng minh khả năng kết nối cơ sở dữ liệu và cung cấp giao diện quản trị trực quan:
 

@@ -1,6 +1,6 @@
 # ==============================================================================
 # FILE: gui_app.py
-# MỤC ĐÍCH: Ứng dụng Desktop quản lý Logistics CSDL (Đạt điểm cộng GUI + DB Connection)
+# MỤC ĐÍCH: Ứng dụng Desktop quản lý Cơ sở dữ liệu Logistics và kết nối hệ thống
 # CÁCH CHẠY: python gui_app.py
 # ==============================================================================
 
@@ -102,7 +102,7 @@ class LogisticsGUI:
         # Dòng 2: User & Password & Nút kết nối
         tk.Label(self.conn_frame, text="User:", bg=BG_MAIN, fg=FG_TEXT).grid(row=1, column=0, sticky="w", pady=5)
         self.ent_user = tk.Entry(self.conn_frame, width=15, bg=BG_CARD, fg=FG_TEXT, bd=1)
-        self.ent_user.insert(0, "postgres")
+        self.ent_user.insert(0, "mars")
         self.ent_user.grid(row=1, column=1, padx=5)
 
         tk.Label(self.conn_frame, text="Password:", bg=BG_MAIN, fg=FG_TEXT).grid(row=1, column=2, sticky="w", pady=5)
@@ -134,6 +134,8 @@ class LogisticsGUI:
             self.toggle_tabs_state("normal")
             
             # Tải dữ liệu ban đầu cho các tab
+            self.notebook.select(0)
+            self.search_tracking()
             self.load_invoices_data()
             self.load_drivers_data()
         except Exception as e:
@@ -184,6 +186,11 @@ class LogisticsGUI:
         self.tree_track.column("location", width=200, anchor="w")
         self.tree_track.column("note", width=300, anchor="w")
         self.tree_track.pack(fill="both", expand=True, padx=15, pady=5)
+        
+        # Định cấu hình tags màu sắc cho trạng thái sự kiện
+        self.tree_track.tag_configure('incident', foreground=ACCENT_RED)
+        self.tree_track.tag_configure('return', foreground="#ffaa00")
+        self.tree_track.tag_configure('delivered', foreground=ACCENT_GREEN)
 
     def search_tracking(self):
         if not self.conn:
@@ -220,12 +227,21 @@ class LogisticsGUI:
             
         # Nạp dữ liệu mới
         for row in cursor.fetchall():
+            status_val = row['trang_thai'].lower()
+            tag_name = ""
+            if status_val == 'that_lac':
+                tag_name = 'incident'
+            elif status_val == 'hoan_hang':
+                tag_name = 'return'
+            elif status_val == 'da_giao':
+                tag_name = 'delivered'
+                
             self.tree_track.insert("", "end", values=(
                 row['thoi_gian_su_kien'].strftime("%Y-%m-%d %H:%M:%S"),
                 row['trang_thai'].upper(),
                 row['mo_ta_vi_tri'],
                 row['ghi_chu']
-            ))
+            ), tags=(tag_name,) if tag_name else ())
         cursor.close()
 
     # ==========================================
@@ -254,6 +270,11 @@ class LogisticsGUI:
         self.tree_inv.column("status", width=120, anchor="center")
         self.tree_inv.column("deadline", width=100, anchor="center")
         self.tree_inv.pack(fill="both", expand=True, padx=15, pady=15)
+        
+        # Định cấu hình tags màu sắc cho hóa đơn
+        self.tree_inv.tag_configure('unpaid', foreground="#ffaa00")
+        self.tree_inv.tag_configure('paid', foreground=ACCENT_GREEN)
+        self.tree_inv.tag_configure('overdue', foreground=ACCENT_RED)
 
     def load_invoices_data(self):
         if not self.conn:
@@ -273,6 +294,15 @@ class LogisticsGUI:
             self.tree_inv.delete(item)
             
         for row in cursor.fetchall():
+            status_val = row['trang_thai'].lower()
+            tag_name = ""
+            if status_val == 'da_thanh_toan':
+                tag_name = 'paid'
+            elif status_val == 'chua_thanh_toan':
+                tag_name = 'unpaid'
+            elif status_val == 'qua_han':
+                tag_name = 'overdue'
+                
             self.tree_inv.insert("", "end", values=(
                 row['ma_theo_doi'],
                 row['ho_ten'],
@@ -281,7 +311,7 @@ class LogisticsGUI:
                 f"{row['tong_tien']:,.0f}",
                 row['trang_thai'].upper(),
                 row['han_thanh_toan'].strftime("%Y-%m-%d")
-            ))
+            ), tags=(tag_name,) if tag_name else ())
         cursor.close()
 
     # ==========================================
@@ -307,6 +337,9 @@ class LogisticsGUI:
         self.tree_drv.column("running", width=120, anchor="center")
         self.tree_drv.column("hours", width=150, anchor="e")
         self.tree_drv.pack(fill="both", expand=True, padx=15, pady=15)
+        
+        # Định cấu hình tags màu sắc cho tài xế
+        self.tree_drv.tag_configure('active', foreground=ACCENT_BLUE)
 
     def load_drivers_data(self):
         if not self.conn:
@@ -332,6 +365,10 @@ class LogisticsGUI:
             self.tree_drv.delete(item)
             
         for row in cursor.fetchall():
+            tag_name = ""
+            if row['so_chuyen_dang_chay'] > 0:
+                tag_name = 'active'
+                
             self.tree_drv.insert("", "end", values=(
                 row['ten_tai_xe'],
                 row['bang_lai'],
@@ -339,7 +376,7 @@ class LogisticsGUI:
                 row['so_chuyen_da_xong'],
                 row['so_chuyen_dang_chay'],
                 f"{row['tong_so_gio_lai_thuc_te']:.1f}"
-            ))
+            ), tags=(tag_name,) if tag_name else ())
         cursor.close()
 
 if __name__ == "__main__":

@@ -1,47 +1,204 @@
 # BÁO CÁO ĐÁNH GIÁ HIỆU NĂNG TRUY VẤN CSDL LOGISTICS
 
-Tài liệu này thuyết minh hiệu năng và phương pháp tối ưu hóa cơ sở dữ liệu hệ thống quản lý logistics.
-
-> [!TIP]
-> **HƯỚNG DẪN CHẠY ĐO ĐẠC THỰC TẾ:**
-> Bạn hãy mở Terminal tại thư mục dự án và chạy lệnh:
-> ```bash
-> python benchmark.py
-> ```
-> Script sẽ kết nối trực tiếp đến PostgreSQL của bạn, thực hiện chạy các câu lệnh mẫu nhiều lần để lấy thời gian phản hồi trung bình, trích xuất Kế hoạch thực thi (`EXPLAIN ANALYZE`) và tự động ghi đè kết quả thực tế vào chính file này!
-
----
+Báo cáo này được tự động tạo ra bởi công cụ `benchmark.py` kết nối trực tiếp đến cơ sở dữ liệu PostgreSQL thực tế.
 
 ## 1. LÝ THUYẾT TỐI ƯU HÓA HỆ THỐNG
-
-### 1.1. So sánh Sequential Scan vs Index Scan
-*   **Sequential Scan (Quét tuần tự):** 
-    PostgreSQL phải quét lần lượt qua từng khối dữ liệu trên đĩa cứng từ đầu đến cuối bảng để lọc các dòng khớp điều kiện. Độ phức tạp là $O(N)$. Thích hợp cho các bảng cấu hình nhỏ, nhưng khi bảng đạt quy mô hàng chục nghìn dòng, thời gian phản hồi sẽ tăng tuyến tính, gây thắt nút cổ chai hệ thống.
-*   **Index Scan (Quét qua chỉ mục):**
-    Sử dụng cấu trúc cây B-Tree được lưu trữ sẵn để trỏ nhanh tới vị trí vật lý của dòng cần tìm mà không cần đọc toàn bộ bảng. Độ phức tạp là $O(\log N)$. Giúp tốc độ truy xuất cực kỳ nhanh và ổn định.
-
-### 1.2. Vai trò của chỉ mục (Index) trên Khóa ngoại (Foreign Keys)
-Trong cơ sở dữ liệu quan hệ, các câu lệnh JOIN liên tục diễn ra giữa các bảng cha và bảng con thông qua khóa ngoại.
-*   Khi bạn thực hiện JOIN, PostgreSQL phải tìm các dòng ở bảng con khớp với khóa chính ở bảng cha.
-*   Mặc định trong PostgreSQL, các cột khóa ngoại **không** tự động được tạo chỉ mục. Nếu không có chỉ mục, phép toán JOIN sẽ rơi vào trường hợp quét tuần tự toàn bộ bảng con, làm giảm nghiêm trọng hiệu năng.
-*   **Giải pháp:** Tạo chỉ mục B-Tree trên toàn bộ các cột khóa ngoại của các bảng trung tâm như `van_don`, `hoa_don`, `chi_tiet_chang`.
-
----
+*   **Seq Scan (Quét tuần tự):** RDBMS phải quét qua từng dòng của bảng dữ liệu để tìm kiếm kết quả. Thích hợp cho bảng nhỏ nhưng cực kỳ chậm khi dữ liệu lớn ($O(N)$).
+*   **Index Scan (Quét qua chỉ mục):** Sử dụng cấu trúc cây B-Tree để tìm kiếm bản ghi nhanh chóng, giúp giảm số lượng trang dữ liệu cần đọc từ ổ đĩa ($O(\log N)$).
+*   **Chỉ mục trên khóa ngoại:** Tối ưu hóa các liên kết `JOIN` bằng việc loại bỏ Seq Scan trên bảng con, giúp hệ thống mở rộng tải ổn định khi dữ liệu lên hàng triệu bản ghi.
 
 ## 2. BẢNG THỐNG KÊ HIỆU NĂNG THỰC TẾ (LATENCY BENCHMARK)
-
-*Dưới đây là bảng thống kê ước lượng lý thuyết. Bạn hãy chạy `python benchmark.py` để cập nhật số liệu đo đạc trực tiếp từ database.*
-
-| Tên truy vấn | Số lần chạy thử | Thời gian phản hồi trung bình (Ước lượng) | Tình trạng tối ưu hóa |
-| :--- | :---: | :---: | :---: |
-| **Query 1:** Tra cứu Timeline hành trình | 10 | < 0.5 ms | 🟢 Đã tối ưu bằng Index `idx_su_kien_thoi_gian` |
-| **Query 2:** Báo cáo công nợ (Sử dụng View) | 10 | < 1.0 ms | 🟢 Đã tối ưu bằng Index `idx_hoa_don_khach_hang` |
-| **Query 3:** Truy vết các chặng (Sử dụng View) | 10 | < 1.2 ms | 🟢 Đã tối ưu bằng Index trên bảng N:N |
-| **Query 4:** Thống kê hiệu suất Tài xế & Xe | 10 | < 1.5 ms | 🟢 Đã tối ưu bằng Grouping và Hash Join |
-| **Query 5:** Báo cáo sự cố kèm trách nhiệm | 10 | < 1.8 ms | 🟢 Đã tối ưu bằng Index đa bảng JOIN |
-
----
+| Tên truy vấn | Số lần chạy thử | Thời gian trung bình (ms) |
+| :--- | :---: | :---: |
+| Query 1: Tra cứu Timeline đơn hàng (JOIN đơn giản) | 10 | 0.788 ms |
+| Query 2: Đối soát công nợ khách hàng (Sử dụng VIEW v_bao_cao_doanh_thu_khach_hang) | 10 | 0.814 ms |
+| Query 3: Truy vết hành trình các chặng (Sử dụng VIEW v_hanh_trinh_chi_tiet) | 10 | 1.677 ms |
+| Query 4: Thống kê hiệu suất Tài xế & Xe | 10 | 0.417 ms |
+| Query 5: Báo cáo sự cố kèm trách nhiệm (Nhiều JOIN phức tạp) | 10 | 0.925 ms |
 
 ## 3. CHI TIẾT KẾ HOẠCH THỰC THI (QUERY EXECUTION PLANS)
+### Query 1: Tra cứu Timeline đơn hàng (JOIN đơn giản)
+```text
+Sort  (cost=19.71..19.71 rows=2 width=638) (actual time=0.037..0.038 rows=4.00 loops=1)
+  Sort Key: s.thoi_gian_su_kien
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=3
+  ->  Hash Join  (cost=8.17..19.70 rows=2 width=638) (actual time=0.030..0.034 rows=4.00 loops=1)
+        Hash Cond: (s.ma_van_don = v.ma_van_don)
+        Buffers: shared hit=3
+        ->  Seq Scan on su_kien_theo_doi s  (cost=0.00..11.20 rows=120 width=576) (actual time=0.008..0.009 rows=12.00 loops=1)
+              Buffers: shared hit=1
+        ->  Hash  (cost=8.16..8.16 rows=1 width=94) (actual time=0.011..0.012 rows=1.00 loops=1)
+              Buckets: 1024  Batches: 1  Memory Usage: 9kB
+              Buffers: shared hit=2
+              ->  Index Scan using van_don_ma_theo_doi_key on van_don v  (cost=0.14..8.16 rows=1 width=94) (actual time=0.009..0.010 rows=1.00 loops=1)
+                    Index Cond: ((ma_theo_doi)::text = 'VĐ-HN-HCMC-001'::text)
+                    Index Searches: 1
+                    Buffers: shared hit=2
+Planning Time: 0.080 ms
+Execution Time: 0.069 ms
+```
 
-Khi chạy `benchmark.py`, chi tiết kết quả phân tích của lệnh `EXPLAIN ANALYZE` (chứa thông tin chi phí `cost`, số hàng đọc `rows`, và phương pháp quét `Index Scan`) của từng câu truy vấn sẽ được xuất tự động tại đây.
+### Query 2: Đối soát công nợ khách hàng (Sử dụng VIEW v_bao_cao_doanh_thu_khach_hang)
+```text
+Sort  (cost=38.69..38.76 rows=30 width=896) (actual time=0.100..0.105 rows=20.00 loops=1)
+  Sort Key: v_bao_cao_doanh_thu_khach_hang.tong_doanh_thu_da_thue DESC
+  Sort Method: quicksort  Memory: 26kB
+  Buffers: shared hit=2
+  ->  Subquery Scan on v_bao_cao_doanh_thu_khach_hang  (cost=37.28..37.95 rows=30 width=896) (actual time=0.075..0.089 rows=20.00 loops=1)
+        Buffers: shared hit=2
+        ->  HashAggregate  (cost=37.28..37.65 rows=30 width=984) (actual time=0.074..0.085 rows=20.00 loops=1)
+              Group Key: k.ma_khach_hang
+              Batches: 1  Memory Usage: 32kB
+              Buffers: shared hit=2
+              ->  Hash Right Join  (cost=10.68..27.65 rows=550 width=892) (actual time=0.034..0.054 rows=34.00 loops=1)
+                    Hash Cond: (h.ma_khach_hang = k.ma_khach_hang)
+                    Buffers: shared hit=2
+                    ->  Seq Scan on hoa_don h  (cost=0.00..15.50 rows=550 width=52) (actual time=0.005..0.008 rows=31.00 loops=1)
+                          Buffers: shared hit=1
+                    ->  Hash  (cost=10.30..10.30 rows=30 width=856) (actual time=0.019..0.022 rows=20.00 loops=1)
+                          Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                          Buffers: shared hit=1
+                          ->  Seq Scan on khach_hang k  (cost=0.00..10.30 rows=30 width=856) (actual time=0.009..0.013 rows=20.00 loops=1)
+                                Buffers: shared hit=1
+Planning Time: 0.145 ms
+Execution Time: 0.161 ms
+```
+
+### Query 3: Truy vết hành trình các chặng (Sử dụng VIEW v_hanh_trinh_chi_tiet)
+```text
+Sort  (cost=27.63..27.65 rows=8 width=634) (actual time=0.097..0.099 rows=3.00 loops=1)
+  Sort Key: c.thoi_gian_khoi_hanh
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=32
+  ->  Nested Loop Left Join  (cost=5.02..27.51 rows=8 width=634) (actual time=0.069..0.089 rows=3.00 loops=1)
+        Buffers: shared hit=32
+        ->  Nested Loop Left Join  (cost=4.88..25.61 rows=8 width=1004) (actual time=0.061..0.078 rows=3.00 loops=1)
+              Buffers: shared hit=26
+              ->  Nested Loop Left Join  (cost=4.73..23.66 rows=8 width=962) (actual time=0.054..0.068 rows=3.00 loops=1)
+                    Buffers: shared hit=20
+                    ->  Nested Loop Left Join  (cost=4.59..21.77 rows=8 width=560) (actual time=0.047..0.057 rows=3.00 loops=1)
+                          Buffers: shared hit=14
+                          ->  Nested Loop  (cost=4.45..19.88 rows=8 width=158) (actual time=0.041..0.048 rows=3.00 loops=1)
+                                Buffers: shared hit=10
+                                ->  Nested Loop  (cost=4.30..17.68 rows=8 width=94) (actual time=0.032..0.034 rows=3.00 loops=1)
+                                      Buffers: shared hit=4
+                                      ->  Index Scan using van_don_ma_theo_doi_key on van_don v  (cost=0.14..8.16 rows=1 width=94) (actual time=0.018..0.018 rows=1.00 loops=1)
+                                            Index Cond: ((ma_theo_doi)::text = 'VĐ-HN-HCMC-001'::text)
+                                            Index Searches: 1
+                                            Buffers: shared hit=2
+                                      ->  Bitmap Heap Scan on chi_tiet_chang ct  (cost=4.16..9.50 rows=2 width=32) (actual time=0.012..0.013 rows=3.00 loops=1)
+                                            Recheck Cond: (v.ma_van_don = ma_van_don)
+                                            Heap Blocks: exact=1
+                                            Buffers: shared hit=2
+                                            ->  Bitmap Index Scan on idx_chi_tiet_chang_van_don  (cost=0.00..4.16 rows=2 width=0) (actual time=0.003..0.003 rows=3.00 loops=1)
+                                                  Index Cond: (ma_van_don = v.ma_van_don)
+                                                  Index Searches: 1
+                                                  Buffers: shared hit=1
+                                ->  Index Scan using chang_van_chuyen_pkey on chang_van_chuyen c  (cost=0.15..0.27 rows=1 width=96) (actual time=0.003..0.003 rows=1.00 loops=3)
+                                      Index Cond: (ma_chang = ct.ma_chang)
+                                      Index Searches: 3
+                                      Buffers: shared hit=6
+                          ->  Index Scan using kho_pkey on kho k_di  (cost=0.14..0.24 rows=1 width=434) (actual time=0.002..0.002 rows=0.67 loops=3)
+                                Index Cond: (ma_kho = c.ma_kho_xuat_phat)
+                                Index Searches: 2
+                                Buffers: shared hit=4
+                    ->  Index Scan using kho_pkey on kho k_den  (cost=0.14..0.24 rows=1 width=434) (actual time=0.003..0.003 rows=1.00 loops=3)
+                          Index Cond: (ma_kho = c.ma_kho_dich)
+                          Index Searches: 3
+                          Buffers: shared hit=6
+              ->  Index Scan using phuong_tien_pkey on phuong_tien p  (cost=0.15..0.24 rows=1 width=74) (actual time=0.002..0.003 rows=1.00 loops=3)
+                    Index Cond: (ma_phuong_tien = c.ma_phuong_tien)
+                    Index Searches: 3
+                    Buffers: shared hit=6
+        ->  Index Scan using tai_xe_pkey on tai_xe t  (cost=0.14..0.24 rows=1 width=434) (actual time=0.003..0.003 rows=1.00 loops=3)
+              Index Cond: (ma_tai_xe = c.ma_tai_xe)
+              Index Searches: 3
+              Buffers: shared hit=6
+Planning Time: 1.324 ms
+Execution Time: 0.189 ms
+```
+
+### Query 4: Thống kê hiệu suất Tài xế & Xe
+```text
+Sort  (cost=90.08..91.60 rows=610 width=618) (actual time=0.062..0.065 rows=12.00 loops=1)
+  Sort Key: (count(CASE WHEN (c.trang_thai = 'hoan_thanh'::dm_trang_thai_chang) THEN 1 ELSE NULL::integer END)) DESC
+  Sort Method: quicksort  Memory: 26kB
+  Buffers: shared hit=3
+  ->  HashAggregate  (cost=55.75..61.85 rows=610 width=618) (actual time=0.052..0.058 rows=12.00 loops=1)
+        Group Key: t.bang_lai, p.bien_so
+        Batches: 1  Memory Usage: 49kB
+        Buffers: shared hit=3
+        ->  Hash Right Join  (cost=29.44..49.66 rows=610 width=614) (actual time=0.033..0.043 rows=16.00 loops=1)
+              Hash Cond: (c.ma_tai_xe = t.ma_tai_xe)
+              Buffers: shared hit=3
+              ->  Seq Scan on chang_van_chuyen c  (cost=0.00..16.10 rows=610 width=20) (actual time=0.003..0.004 rows=16.00 loops=1)
+                    Buffers: shared hit=1
+              ->  Hash  (cost=28.69..28.69 rows=60 width=610) (actual time=0.028..0.029 rows=12.00 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                    Buffers: shared hit=2
+                    ->  Hash Right Join  (cost=11.35..28.69 rows=60 width=610) (actual time=0.018..0.025 rows=12.00 loops=1)
+                          Hash Cond: (p.ma_phuong_tien = t.ma_phuong_tien)
+                          Buffers: shared hit=2
+                          ->  Seq Scan on phuong_tien p  (cost=0.00..14.90 rows=490 width=74) (actual time=0.002..0.004 rows=12.00 loops=1)
+                                Buffers: shared hit=1
+                          ->  Hash  (cost=10.60..10.60 rows=60 width=568) (actual time=0.012..0.013 rows=12.00 loops=1)
+                                Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                                Buffers: shared hit=1
+                                ->  Seq Scan on tai_xe t  (cost=0.00..10.60 rows=60 width=568) (actual time=0.006..0.008 rows=12.00 loops=1)
+                                      Buffers: shared hit=1
+Planning Time: 0.119 ms
+Execution Time: 0.100 ms
+```
+
+### Query 5: Báo cáo sự cố kèm trách nhiệm (Nhiều JOIN phức tạp)
+```text
+Sort  (cost=129.89..131.39 rows=600 width=1004) (actual time=0.120..0.124 rows=5.00 loops=1)
+  Sort Key: s.muc_do DESC, s.thoi_gian_bao_cao DESC
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=6
+  ->  Hash Left Join  (cost=78.12..102.20 rows=600 width=1004) (actual time=0.103..0.114 rows=5.00 loops=1)
+        Hash Cond: (c.ma_phuong_tien = p.ma_phuong_tien)
+        Buffers: shared hit=6
+        ->  Hash Left Join  (cost=57.10..79.59 rows=600 width=962) (actual time=0.084..0.094 rows=5.00 loops=1)
+              Hash Cond: (c.ma_tai_xe = t.ma_tai_xe)
+              Buffers: shared hit=5
+              ->  Hash Left Join  (cost=45.75..66.63 rows=600 width=560) (actual time=0.069..0.077 rows=5.00 loops=1)
+                    Hash Cond: (s.ma_chang = c.ma_chang)
+                    Buffers: shared hit=4
+                    ->  Hash Join  (cost=22.02..41.32 rows=600 width=544) (actual time=0.052..0.058 rows=5.00 loops=1)
+                          Hash Cond: (v.ma_khach_hang = kh.ma_khach_hang)
+                          Buffers: shared hit=3
+                          ->  Hash Join  (cost=11.35..28.96 rows=600 width=142) (actual time=0.027..0.031 rows=5.00 loops=1)
+                                Hash Cond: (s.ma_van_don = v.ma_van_don)
+                                Buffers: shared hit=2
+                                ->  Seq Scan on su_co s  (cost=0.00..16.00 rows=600 width=64) (actual time=0.003..0.003 rows=5.00 loops=1)
+                                      Buffers: shared hit=1
+                                ->  Hash  (cost=10.60..10.60 rows=60 width=110) (actual time=0.015..0.015 rows=31.00 loops=1)
+                                      Buckets: 1024  Batches: 1  Memory Usage: 11kB
+                                      Buffers: shared hit=1
+                                      ->  Seq Scan on van_don v  (cost=0.00..10.60 rows=60 width=110) (actual time=0.004..0.008 rows=31.00 loops=1)
+                                            Buffers: shared hit=1
+                          ->  Hash  (cost=10.30..10.30 rows=30 width=434) (actual time=0.017..0.017 rows=20.00 loops=1)
+                                Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                                Buffers: shared hit=1
+                                ->  Seq Scan on khach_hang kh  (cost=0.00..10.30 rows=30 width=434) (actual time=0.007..0.011 rows=20.00 loops=1)
+                                      Buffers: shared hit=1
+                    ->  Hash  (cost=16.10..16.10 rows=610 width=48) (actual time=0.010..0.010 rows=16.00 loops=1)
+                          Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                          Buffers: shared hit=1
+                          ->  Seq Scan on chang_van_chuyen c  (cost=0.00..16.10 rows=610 width=48) (actual time=0.003..0.006 rows=16.00 loops=1)
+                                Buffers: shared hit=1
+              ->  Hash  (cost=10.60..10.60 rows=60 width=434) (actual time=0.008..0.008 rows=12.00 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                    Buffers: shared hit=1
+                    ->  Seq Scan on tai_xe t  (cost=0.00..10.60 rows=60 width=434) (actual time=0.003..0.005 rows=12.00 loops=1)
+                          Buffers: shared hit=1
+        ->  Hash  (cost=14.90..14.90 rows=490 width=74) (actual time=0.007..0.007 rows=12.00 loops=1)
+              Buckets: 1024  Batches: 1  Memory Usage: 9kB
+              Buffers: shared hit=1
+              ->  Seq Scan on phuong_tien p  (cost=0.00..14.90 rows=490 width=74) (actual time=0.003..0.004 rows=12.00 loops=1)
+                    Buffers: shared hit=1
+Planning Time: 0.472 ms
+Execution Time: 0.188 ms
+```

@@ -52,7 +52,7 @@ DROP TYPE IF EXISTS dm_trang_thai_hoa_don CASCADE;
 -- ==========================================
 CREATE TYPE dm_loai_khach_hang AS ENUM ('ca_nhan', 'doanh_nghiep');
 CREATE TYPE dm_trang_thai_van_don AS ENUM ('cho_xu_ly', 'dang_van_chuyen', 'da_giao', 'that_lac', 'hoan_hang');
-CREATE TYPE dm_trang_thai_theo_doi AS ENUM ('da_tiep_nhan', 'dang_trung_chuyen', 'dang_giao', 'da_giao');
+CREATE TYPE dm_trang_thai_theo_doi AS ENUM ('da_tiep_nhan', 'dang_trung_chuyen', 'dang_giao', 'da_giao', 'that_lac', 'hoan_hang');
 CREATE TYPE dm_loai_su_co AS ENUM ('that_lac', 'hong_hoc', 'giao_cham', 'khac');
 CREATE TYPE dm_muc_do AS ENUM ('thap', 'trung_binh', 'cao');
 CREATE TYPE dm_trang_thai_su_co AS ENUM ('dang_xu_ly', 'da_xu_ly');
@@ -83,8 +83,8 @@ CREATE TABLE khach_hang (
     tinh VARCHAR(100),
     ma_buu_chinh VARCHAR(20),
     quoc_gia VARCHAR(100),
-    vi_do DOUBLE PRECISION,
-    kinh_do DOUBLE PRECISION,
+    vi_do DOUBLE PRECISION CHECK (vi_do BETWEEN -90 AND 90),
+    kinh_do DOUBLE PRECISION CHECK (kinh_do BETWEEN -180 AND 180),
     ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -102,11 +102,11 @@ CREATE TABLE phuong_tien (
     ma_phuong_tien UUID PRIMARY KEY DEFAULT uuid_generate_v7(),
     loai_phuong_tien dm_loai_phuong_tien NOT NULL,
     bien_so VARCHAR(20) NOT NULL UNIQUE,
-    tai_trong_kg NUMERIC(10,2) NOT NULL,
-    the_tich_m3 NUMERIC(10,2),
+    tai_trong_kg NUMERIC(10,2) NOT NULL CHECK (tai_trong_kg > 0),
+    the_tich_m3 NUMERIC(10,2) CHECK (the_tich_m3 > 0),
     trang_thai dm_trang_thai_phuong_tien NOT NULL,
-    vi_do_hien_tai DOUBLE PRECISION,
-    kinh_do_hien_tai DOUBLE PRECISION,
+    vi_do_hien_tai DOUBLE PRECISION CHECK (vi_do_hien_tai BETWEEN -90 AND 90),
+    kinh_do_hien_tai DOUBLE PRECISION CHECK (kinh_do_hien_tai BETWEEN -180 AND 180),
     lan_cap_nhat_cuoi TIMESTAMPTZ
 );
 
@@ -116,7 +116,7 @@ CREATE TABLE tai_xe (
     so_dien_thoai VARCHAR(20),
     email VARCHAR(254),
     bang_lai VARCHAR(50) NOT NULL UNIQUE,
-    ma_phuong_tien UUID REFERENCES phuong_tien(ma_phuong_tien),
+    ma_phuong_tien UUID REFERENCES phuong_tien(ma_phuong_tien) ON DELETE SET NULL,
     trang_thai dm_trang_thai_tai_xe NOT NULL
 );
 
@@ -128,9 +128,9 @@ CREATE TABLE kho (
     tinh VARCHAR(100),
     ma_buu_chinh VARCHAR(20) NOT NULL,
     quoc_gia VARCHAR(100) NOT NULL,
-    vi_do DOUBLE PRECISION,
-    kinh_do DOUBLE PRECISION,
-    suc_chua INT,
+    vi_do DOUBLE PRECISION CHECK (vi_do BETWEEN -90 AND 90),
+    kinh_do DOUBLE PRECISION CHECK (kinh_do BETWEEN -180 AND 180),
+    suc_chua INT CHECK (suc_chua > 0),
     loai_kho dm_loai_kho NOT NULL,
     trang_thai dm_trang_thai_kho NOT NULL
 );
@@ -143,11 +143,11 @@ CREATE TABLE van_don (
     dia_chi_nhan VARCHAR(500) NOT NULL,
     ma_loai_dich_vu UUID NOT NULL REFERENCES loai_dich_vu(ma_loai_dich_vu),
     trang_thai dm_trang_thai_van_don NOT NULL,
-    trong_luong_kg NUMERIC(10,2) NOT NULL,
-    chieu_dai_cm REAL,
-    chieu_rong_cm REAL,
-    chieu_cao_cm REAL,
-    gia_tri_khai_bao NUMERIC(12,2),
+    trong_luong_kg NUMERIC(10,2) NOT NULL CHECK (trong_luong_kg > 0),
+    chieu_dai_cm REAL CHECK (chieu_dai_cm > 0),
+    chieu_rong_cm REAL CHECK (chieu_rong_cm > 0),
+    chieu_cao_cm REAL CHECK (chieu_cao_cm > 0),
+    gia_tri_khai_bao NUMERIC(12,2) CHECK (gia_tri_khai_bao >= 0),
     chi_dan_dac_biet TEXT,
     sdt_nguoi_nhan VARCHAR(20),
     so_kien INT NOT NULL DEFAULT 1 CHECK (so_kien >= 1),
@@ -163,13 +163,14 @@ CREATE TABLE van_don (
 CREATE TABLE chang_van_chuyen (
     ma_chang UUID PRIMARY KEY DEFAULT uuid_generate_v7(),
     loai_chang dm_loai_chang NOT NULL,
-    ma_kho_xuat_phat UUID REFERENCES kho(ma_kho),
-    ma_kho_dich UUID REFERENCES kho(ma_kho),
-    ma_phuong_tien UUID REFERENCES phuong_tien(ma_phuong_tien),
-    ma_tai_xe UUID REFERENCES tai_xe(ma_tai_xe),
+    ma_kho_xuat_phat UUID REFERENCES kho(ma_kho) ON DELETE SET NULL,
+    ma_kho_dich UUID REFERENCES kho(ma_kho) ON DELETE SET NULL,
+    ma_phuong_tien UUID REFERENCES phuong_tien(ma_phuong_tien) ON DELETE SET NULL,
+    ma_tai_xe UUID REFERENCES tai_xe(ma_tai_xe) ON DELETE SET NULL,
     trang_thai dm_trang_thai_chang NOT NULL,
     thoi_gian_khoi_hanh TIMESTAMPTZ,
-    thoi_gian_den TIMESTAMPTZ
+    thoi_gian_den TIMESTAMPTZ,
+    CONSTRAINT chk_thoi_gian CHECK (thoi_gian_den IS NULL OR thoi_gian_den >= thoi_gian_khoi_hanh)
 );
 
 CREATE TABLE chi_tiet_chang (
@@ -187,8 +188,8 @@ CREATE TABLE su_kien_theo_doi (
     ma_su_kien UUID PRIMARY KEY DEFAULT uuid_generate_v7(),
     ma_van_don UUID NOT NULL REFERENCES van_don(ma_van_don) ON DELETE CASCADE,
     trang_thai dm_trang_thai_theo_doi NOT NULL,
-    vi_do DOUBLE PRECISION,
-    kinh_do DOUBLE PRECISION,
+    vi_do DOUBLE PRECISION CHECK (vi_do BETWEEN -90 AND 90),
+    kinh_do DOUBLE PRECISION CHECK (kinh_do BETWEEN -180 AND 180),
     mo_ta_vi_tri VARCHAR(300),
     thoi_gian_su_kien TIMESTAMPTZ NOT NULL,
     ghi_chu TEXT
@@ -197,7 +198,7 @@ CREATE TABLE su_kien_theo_doi (
 CREATE TABLE su_co (
     ma_su_co UUID PRIMARY KEY DEFAULT uuid_generate_v7(),
     ma_van_don UUID NOT NULL REFERENCES van_don(ma_van_don) ON DELETE CASCADE,
-    ma_chang UUID REFERENCES chang_van_chuyen(ma_chang),
+    ma_chang UUID REFERENCES chang_van_chuyen(ma_chang) ON DELETE SET NULL,
     loai_su_co dm_loai_su_co NOT NULL,
     mo_ta TEXT,
     muc_do dm_muc_do NOT NULL,
@@ -210,9 +211,9 @@ CREATE TABLE hoa_don (
     ma_hoa_don UUID PRIMARY KEY DEFAULT uuid_generate_v7(),
     ma_van_don UUID NOT NULL UNIQUE REFERENCES van_don(ma_van_don) ON DELETE CASCADE,
     ma_khach_hang UUID NOT NULL REFERENCES khach_hang(ma_khach_hang),
-    tong_truoc_thue NUMERIC(12,2) NOT NULL,
-    thue NUMERIC(12,2) NOT NULL,
-    tong_tien NUMERIC(12,2) NOT NULL,
+    tong_truoc_thue NUMERIC(12,2) NOT NULL CHECK (tong_truoc_thue >= 0),
+    thue NUMERIC(12,2) NOT NULL CHECK (thue >= 0),
+    tong_tien NUMERIC(12,2) NOT NULL CHECK (tong_tien >= 0),
     trang_thai dm_trang_thai_hoa_don NOT NULL,
     han_thanh_toan DATE NOT NULL,
     thoi_gian_thanh_toan TIMESTAMPTZ,
@@ -332,8 +333,16 @@ BEGIN
         v_trang_thai_td := 'da_giao';
         v_mo_ta_vi_tri := NEW.dia_chi_nhan;
         v_ghi_chu := 'Đơn hàng đã được ký nhận thành công bởi người nhận.';
+    ELSIF NEW.trang_thai = 'that_lac' THEN
+        v_trang_thai_td := 'that_lac';
+        v_mo_ta_vi_tri := 'Mất liên lạc';
+        v_ghi_chu := 'Phát hiện sự cố thất lạc đơn hàng. Hệ thống đang tiến hành điều tra truy soát.';
+    ELSIF NEW.trang_thai = 'hoan_hang' THEN
+        v_trang_thai_td := 'hoan_hang';
+        v_mo_ta_vi_tri := 'Bắt đầu hoàn trả';
+        v_ghi_chu := 'Đơn hàng không giao thành công và đang trên đường chuyển hoàn lại cho người gửi.';
     ELSE
-        RETURN NEW; -- Bỏ qua nếu trạng thái khác không nằm trong enum theo dõi
+        RETURN NEW;
     END IF;
 
     -- Chỉ ghi nhận sự kiện nếu trạng thái có sự thay đổi thực sự

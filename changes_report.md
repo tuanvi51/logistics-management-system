@@ -1,58 +1,45 @@
-# BÁO CÁO TỔNG HỢP CÁC THAY ĐỔI VÀ NÂNG CẤP DỰ ÁN CSDL LOGISTICS
+# BÁO CÁO CẢI TIẾN VÀ NÂNG CẤP HỆ THỐNG CƠ SỞ DỮ LIỆU LOGISTICS
 
-Báo cáo này tổng hợp các phần nâng cấp, tối ưu hóa hiệu năng, tự động hóa nghiệp vụ (Triggers, Functions, Views, Indexes) và các ứng dụng kết nối ngoài (GUI, Benchmark) đã được tích hợp vào dự án so với phiên bản sơ khởi ban đầu.
-
----
-
-## 1. BẢNG TỔNG HỢP THAY ĐỔI (TRƯỚC & SAU NÂNG CẤP)
-
-| Tiêu chí đánh giá | Trọng số điểm | Trạng thái ban đầu | Trạng thái sau nâng cấp (Hiện tại) |
-| :--- | :---: | :--- | :--- |
-| **Database Design** | **15%** | Hệ thống 11 bảng tĩnh | Đồng bộ nhất quán 100% giữa thiết kế vật lý, tài liệu [database_documentation.md](file:///d:/DBLAB/Prj/database_documentation.md) và sơ đồ [schema.dbml](file:///d:/DBLAB/Prj/schema.dbml). |
-| **Stored Functions** | **10%** *(Chung)* | Không có hàm nghiệp vụ (chỉ có hàm hệ thống sinh UUID). | Đã thêm hàm [fn_tinh_cuoc_van_chuyen](file:///d:/DBLAB/Prj/CreateTable.sql#L226) tự động tính toán giá cước dựa trên biểu giá gói dịch vụ và trọng lượng quy đổi thể tích hàng hóa. |
-| **Triggers** | **10%** *(Chung)* | Không có trigger tự động hóa. | **Bổ sung 3 Triggers tự động:**<br>1. Tự động sinh hóa đơn khi có đơn hàng mới.<br>2. Tự động cập nhật `ngay_giao_thuc_te` khi đơn hàng thành `'da_giao'`.<br>3. Tự động chèn timeline hành trình khi đơn hàng đổi trạng thái. |
-| **Database Views** | **10%** *(Chung)* | Không có View báo cáo. | **Bổ sung 2 Views:**<br>1. `v_hanh_trinh_chi_tiet` (Trực quan hóa hành trình đa chặng).<br>2. `v_bao_cao_doanh_thu_khach_hang` (Báo cáo tài chính & đối soát nợ). |
-| **Indexes (Performance)** | **5%** | Chỉ có chỉ mục Khóa chính mặc định. | **Bổ sung 6 Indexes** trên toàn bộ các Khóa ngoại thường xuyên JOIN và trường thời gian sắp xếp để loại bỏ hoàn toàn Seq Scan. |
-| **Query Plans (Evaluation)**| **5%** | Chỉ có 5 câu lệnh SELECT tĩnh. | Bổ sung phần phân tích kế hoạch thực thi bằng lệnh `EXPLAIN ANALYZE` và kiểm thử trigger trực quan trong [Queries.sql](file:///d:/DBLAB/Prj/Queries.sql). |
-| **Database Connection** | **+0.5** *(Bonus)* | Không có ứng dụng kết nối. | Sử dụng thư viện `psycopg2-binary` để kết nối động CSDL PostgreSQL thông qua Python. |
-| **GUI (Giao diện đồ họa)** | **+0.5** *(Bonus)* | Không có giao diện. | Ứng dụng Desktop quản trị [gui_app.py](file:///d:/DBLAB/Prj/gui_app.py) (Tkinter Modern Dark Mode) hiển thị trực quan thông tin hành trình đơn hàng, hóa đơn và tài xế. |
+Tài liệu này tổng hợp chi tiết các nâng cấp về mặt cấu trúc cơ sở dữ liệu, tự động hóa nghiệp vụ (Triggers, Functions, Views), tối ưu hóa hiệu năng truy vấn (Indexes, Query Plans), và các công cụ kết nối mở rộng (GUI Desktop, Benchmark) đã được tích hợp thành công vào dự án.
 
 ---
 
-## 2. CHI TIẾT CÁC THÀNH PHẦN NÂNG CẤP THEO FILE
+## 1. BẢNG TỔNG HỢP CẢI TIẾN HỆ THỐNG
 
-### 2.1. Cập nhật cấu trúc bảng trong [CreateTable.sql](file:///d:/DBLAB/Prj/CreateTable.sql)
-Đã lập trình thêm các đối tượng cơ sở dữ liệu nâng cao vào cuối file:
-*   **Hàm tính cước:** `fn_tinh_cuoc_van_chuyen(...)` sử dụng thuật toán tính trọng lượng thể tích quy đổi $V = (Dài \times Rộng \times Cao) / 5000$ (theo tiêu chuẩn hiệp hội IATA quốc tế).
-*   **Trigger tạo hóa đơn tự động:** `t_tu_dong_tao_hoa_don` tự động sinh bản ghi trong bảng `hoa_don` ngay khi khách hàng gửi đơn mới vào bảng `van_don`.
-*   **Trigger cập nhật thời gian:** `t_cap_nhat_ngay_giao` quản lý logic nghiệp vụ, tự động điền `ngay_giao_thuc_te` khi bưu tá đổi trạng thái đơn sang `'da_giao'`.
-*   **Trigger cập nhật hành trình:** `t_tu_dong_ghi_su_kien` tự động đồng bộ hóa trạng thái đơn hàng để chèn bản ghi mới vào bảng `su_kien_theo_doi`.
-*   **Các Views và Indexes:** Rút gọn các lệnh JOIN phức tạp từ 6 bảng chỉ còn 1 bảng View, đồng thời đánh chỉ mục B-Tree để tối ưu hóa truy vấn dữ liệu lớn.
-
-### 2.2. Đồng bộ nạp dữ liệu mẫu trong [InsertData.sql](file:///d:/DBLAB/Prj/InsertData.sql)
-*   Để dữ liệu mẫu tĩnh được nạp an toàn mà không bị cản trở bởi các Trigger tự động, file đã được bổ sung lệnh vô hiệu hóa trigger ở đầu file (`ALTER TABLE van_don DISABLE TRIGGER ALL;`) và kích hoạt lại sau khi hoàn thành (`ALTER TABLE van_don ENABLE TRIGGER ALL;`).
-
-### 2.3. Cập nhật và bổ sung kịch bản trong [Queries.sql](file:///d:/DBLAB/Prj/Queries.sql)
-*   **Tận dụng View:** Đổi các truy vấn cũ (Query 2, Query 3) sang lấy dữ liệu từ View tương ứng giúp code ngắn gọn và dễ bảo trì.
-*   **Bổ sung Test-cases:** Thêm các câu lệnh chạy thử trực tiếp (thêm mới vận đơn, cập nhật trạng thái đơn sang `'da_giao'`) để chứng minh tính đúng đắn của Trigger & Stored Function.
-*   **Đo đạc hiệu năng:** Thêm lệnh `EXPLAIN ANALYZE` hỗ trợ đo đạc Execution Time và kế hoạch phân phối tài nguyên của PostgreSQL.
-
-### 2.4. Cập nhật tài liệu kỹ thuật [database_documentation.md](file:///d:/DBLAB/Prj/database_documentation.md)
-*   Viết thêm Chương III (Mô tả chi tiết các Triggers, Functions, Views và Indexes mới) và Chương IV (Hướng dẫn vận hành ứng dụng GUI và công cụ Benchmark).
-
-### 2.5. Bổ sung các ứng dụng kết nối ngoài (Bonus)
-*   **[benchmark.py](file:///d:/DBLAB/Prj/benchmark.py):** Script kết nối CSDL, chạy thử các câu truy vấn 10 lần lấy trung bình để tính toán tốc độ phản hồi và tự động cập nhật kết quả thực tế vào báo cáo [performance_report.md](file:///d:/DBLAB/Prj/performance_report.md).
-*   **[gui_app.py](file:///d:/DBLAB/Prj/gui_app.py):** Ứng dụng Desktop có đầy đủ giao diện tìm kiếm đơn hàng, hiển thị timeline hành trình, xem danh sách hóa đơn và đánh giá tài xế trên nền giao diện Modern Dark Mode.
+| Thành phần | Trạng thái ban đầu | Cải tiến & Nâng cấp (Hiện tại) |
+| :--- | :--- | :--- |
+| **Thiết kế CSDL & Tài liệu** | Hệ thống bảng tĩnh đơn giản | - Đồng bộ nhất quán 100% giữa lược đồ vật lý, tài liệu [database_documentation.md](./database_documentation.md) và sơ đồ quan hệ [schema.dbml](./schema.dbml).<br>- Bổ sung mô tả chi tiết bối cảnh, thực thể và yêu cầu nghiệp vụ hệ thống.<br>- Tích hợp các ràng buộc dữ liệu toàn vẹn (**CHECK**) và quy tắc ràng buộc mềm khóa ngoại (**ON DELETE SET NULL**). |
+| **Stored Functions** | Không có hàm nghiệp vụ | Bổ sung hàm [fn_tinh_cuoc_van_chuyen](./CreateTable.sql#L227) tính cước tự động dựa trên trọng lượng thể tích quy đổi $V = (Dài \times Rộng \times Cao) / 5000$ theo tiêu chuẩn hàng không quốc tế (IATA). |
+| **Triggers** | Không có trigger tự động | **Tích hợp 3 Triggers tự động hóa nghiệp vụ:**<br>1. Tự động khởi tạo hóa đơn (`hoa_don`) ngay khi tạo vận đơn mới.<br>2. Tự động ghi nhận thời gian giao hàng thực tế (`ngay_giao_thuc_te`) khi đơn hàng chuyển sang trạng thái đã giao thành công.<br>3. Tự động ghi lại dòng thời gian hành trình khi bưu gửi thay đổi trạng thái (hỗ trợ cả trường hợp ngoại lệ như **Thất lạc** và **Hoàn hàng**). |
+| **Database Views** | Không có View báo cáo | **Xây dựng 2 Views hỗ trợ kết xuất dữ liệu:**<br>1. `v_hanh_trinh_chi_tiet`: Trực quan hóa chặng đi và thông tin bưu tá.<br>2. `v_bao_cao_doanh_thu_khach_hang`: Phục vụ đối soát công nợ tài chính của doanh nghiệp. |
+| **Indexes (Hiệu năng)** | Chỉ có chỉ mục Khóa chính | **Đóng thêm 6 B-Tree Indexes** trên toàn bộ các cột khóa ngoại thường xuyên tham gia phép `JOIN` và các trường thời gian phục vụ sắp xếp nhằm triệt tiêu quét tuần tự (Seq Scan). |
+| **Query Plans** | Các câu lệnh truy vấn tĩnh | Tích hợp kịch bản kiểm thử Trigger trực quan và các câu lệnh phân tích hiệu năng truy vấn chi tiết bằng `EXPLAIN ANALYZE` trong [Queries.sql](./Queries.sql). |
+| **GUI Application** | Chưa có giao diện người dùng | Phát triển ứng dụng Desktop quản trị [gui_app.py](./gui_app.py) (Tkinter Modern Dark Mode):<br>- Tự động điền tài khoản kết nối.<br>- Tự động tải hành trình vận đơn khi kết nối thành công.<br>- Trực quan hóa trạng thái và hóa đơn bằng mã màu (Xanh/Cam/Đỏ) chuyên nghiệp. |
+| **Benchmark Tool** | Chưa có công cụ đo đạc | Phát triển script [benchmark.py](./benchmark.py) chạy đo đạc độ trễ truy vấn thực tế và tự động xuất dữ liệu ra tệp [performance_report.md](./performance_report.md). |
 
 ---
 
-## 3. GỢI Ý CÁCH BÁO CÁO VỚI GIẢNG VIÊN ĐỂ ĐẠT ĐIỂM TỐI ĐA
+## 2. CHI TIẾT CÁC THAY ĐỔI THEO TỆP TIN
 
-Khi bảo vệ đồ án trước giảng viên, bạn nên trình bày theo các ý sau để làm nổi bật các tính năng nâng cao đã làm:
+### 2.1. Tệp định nghĩa cấu trúc: [CreateTable.sql](./CreateTable.sql)
+*   **Kiểm soát dữ liệu đầu vào:** Thêm các ràng buộc `CHECK` cho tọa độ kinh/vĩ độ (Kinh độ $[-180, 180]$, Vĩ độ $[-90, 90]$), trọng lượng/kích thước bắt buộc phải lớn hơn 0, số tiền không âm, và thời gian chặng đi hợp lý.
+*   **Ràng buộc khóa ngoại an toàn:** Bổ sung cấu hình `ON DELETE SET NULL` ở các khóa ngoại của chặng vận chuyển, phương tiện và tài xế để đảm bảo hệ thống hoạt động ổn định khi có tài nguyên bị loại bỏ hoặc thay đổi.
+*   **Xử lý trạng thái ngoại lệ:** Mở rộng enum hành trình để hỗ trợ trạng thái Thất lạc (`that_lac`) và Hoàn hàng (`hoan_hang`), đồng thời tối ưu hóa hàm trigger `trg_tu_dong_ghi_su_kien` để tự động hóa việc chèn dòng lịch sử cho các trạng thái này.
 
-1.  **Nhấn mạnh tính Thực tế & An toàn dữ liệu:**
-    *   *Trình bày:* Thay vì để các bảng trống không, chúng em đã thiết kế các **Triggers** để đảm bảo dữ liệu tự động đồng bộ (ví dụ: Tạo đơn hàng thì hóa đơn tự sinh ra, giao đơn thành công thì hệ thống tự đóng mốc thời gian thực tế mà không cần lập trình viên can thiệp thủ công).
-2.  **Chứng minh tính Tối ưu hóa (Performance):**
-    *   *Trình bày:* Chúng em đã thiết kế các **Index (chỉ mục)** trên toàn bộ khóa ngoại và chạy lệnh `EXPLAIN ANALYZE` để đo thời gian phản hồi (chỉ dưới 1ms), chứng minh hệ thống sẵn sàng đáp ứng khi cơ sở dữ liệu phình to.
-3.  **Demo Ứng dụng GUI & Connection (Bonus):**
-    *   *Trình bày:* Chúng em không chỉ thiết kế database tĩnh, mà còn phát triển ứng dụng **Desktop App (Python Tkinter)** kết nối trực tiếp vào Database PostgreSQL để tra cứu hành trình và theo dõi hóa đơn trực quan.
+### 2.2. Tệp nạp dữ liệu mẫu: [InsertData.sql](./InsertData.sql)
+*   **Quản lý luồng chèn dữ liệu:** Thêm lệnh vô hiệu hóa tạm thời các Trigger tự động hóa trước khi chèn tập dữ liệu mẫu lớn và kích hoạt lại ngay sau khi hoàn thành. Việc này giúp đảm bảo dữ liệu mẫu tĩnh được nạp một cách toàn vẹn và nhanh chóng.
+
+### 2.3. Tệp kịch bản truy vấn: [Queries.sql](./Queries.sql)
+*   **Tối ưu hóa mã nguồn truy vấn:** Viết lại các câu truy vấn phức tạp để tận dụng trực tiếp hai View `v_hanh_trinh_chi_tiet` và `v_bao_cao_doanh_thu_khach_hang`.
+*   **Ca kiểm thử tự động:** Thêm các câu lệnh mô phỏng nghiệp vụ thực tế (tạo vận đơn mới để kiểm tra trigger sinh hóa đơn, cập nhật trạng thái đã giao để kiểm tra trigger cập nhật thời gian, và cập nhật trạng thái sự cố để kiểm tra timeline tự động).
+
+### 2.4. Tài liệu thuyết minh: [database_documentation.md](./database_documentation.md)
+*   **Bổ sung Chương I:** Viết mới phần Tiêu điểm dự án và Yêu cầu nghiệp vụ (Focus Description) để làm rõ bối cảnh ứng dụng thực tế của hệ thống Logistics.
+*   **Mô tả kỹ thuật nâng cao:** Cập nhật tài liệu thuyết minh chi tiết cho các hàm tự động, trigger, view, index và cấu hình mã nguồn mới được bổ sung.
+
+### 2.5. Ứng dụng Desktop quản trị: [gui_app.py](./gui_app.py)
+*   **Trực quan hóa dữ liệu:** Sử dụng mã màu (Đỏ cho sự cố thất lạc/hóa đơn quá hạn, Cam cho hoàn hàng/chưa thanh toán, Xanh lục cho đã giao/đã thanh toán, Xanh dương cho tài xế đang chạy chặng).
+*   **Tự động hóa UX:** Khi kết nối cơ sở dữ liệu, ứng dụng tự động hiển thị tab đầu tiên và thực thi tìm kiếm thông tin hành trình của mã vận đơn mặc định.
+
+### 2.6. Sơ đồ đặc tả: [schema.dbml](./schema.dbml)
+*   Đồng bộ hóa toàn bộ các chỉnh sửa vật lý (enum mới, quy tắc xóa khóa ngoại `ON DELETE SET NULL`) vào tệp đặc tả sơ đồ DBML.

@@ -23,6 +23,8 @@ Enum dm_trang_thai_theo_doi {
   dang_trung_chuyen
   dang_giao
   da_giao
+  that_lac
+  hoan_hang
 }
 
 Enum dm_loai_su_co {
@@ -250,19 +252,19 @@ Ref: hoa_don.ma_van_don - van_don.ma_van_don
 Ref: van_don.ma_loai_dich_vu > loai_dich_vu.ma_loai_dich_vu
 
 // 1:N Phương tiện -> Tài xế (driven by)
-Ref: tai_xe.ma_phuong_tien > phuong_tien.ma_phuong_tien
+Ref: tai_xe.ma_phuong_tien > phuong_tien.ma_phuong_tien [delete: set null]
 
 // 1:N Kho xuất phát -> Chặng vận chuyển
-Ref: chang_van_chuyen.ma_kho_xuat_phat > kho.ma_kho
+Ref: chang_van_chuyen.ma_kho_xuat_phat > kho.ma_kho [delete: set null]
 
 // 1:N Kho đích -> Chặng vận chuyển
-Ref: chang_van_chuyen.ma_kho_dich > kho.ma_kho
+Ref: chang_van_chuyen.ma_kho_dich > kho.ma_kho [delete: set null]
 
 // 1:N Phương tiện -> Chặng vận chuyển
-Ref: chang_van_chuyen.ma_phuong_tien > phuong_tien.ma_phuong_tien
+Ref: chang_van_chuyen.ma_phuong_tien > phuong_tien.ma_phuong_tien [delete: set null]
 
 // 1:N Tài xế -> Chặng vận chuyển
-Ref: chang_van_chuyen.ma_tai_xe > tai_xe.ma_tai_xe
+Ref: chang_van_chuyen.ma_tai_xe > tai_xe.ma_tai_xe [delete: set null]
 
 // N:N Vận đơn <-> Chặng vận chuyển qua chi_tiet_chang
 Ref: chi_tiet_chang.ma_chang > chang_van_chuyen.ma_chang [delete: cascade]
@@ -275,4 +277,4 @@ Ref: su_kien_theo_doi.ma_van_don > van_don.ma_van_don [delete: cascade]
 Ref: su_co.ma_van_don > van_don.ma_van_don [delete: cascade]
 
 // 1:N Chặng vận chuyển -> Sự cố
-Ref: su_co.ma_chang > chang_van_chuyen.ma_chang
+Ref: su_co.ma_chang > chang_van_chuyen.ma_chang [delete: set null]
