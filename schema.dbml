@@ -1,0 +1,278 @@
+// ==========================================
+// DBML (Database Markup Language) for DBDiagram.io
+// PROJECT: Logistics Management System ERD
+// HƯỚNG DẪN: Sao chép toàn bộ nội dung file này dán vào ô editor trên https://dbdiagram.io
+// ==========================================
+
+// Enums (Kiểu dữ liệu liệt kê)
+Enum dm_loai_khach_hang {
+  ca_nhan
+  doanh_nghiep
+}
+
+Enum dm_trang_thai_van_don {
+  cho_xu_ly
+  dang_van_chuyen
+  da_giao
+  that_lac
+  hoan_hang
+}
+
+Enum dm_trang_thai_theo_doi {
+  da_tiep_nhan
+  dang_trung_chuyen
+  dang_giao
+  da_giao
+}
+
+Enum dm_loai_su_co {
+  that_lac
+  hong_hoc
+  giao_cham
+  khac
+}
+
+Enum dm_muc_do {
+  thap
+  trung_binh
+  cao
+}
+
+Enum dm_trang_thai_su_co {
+  dang_xu_ly
+  da_xu_ly
+}
+
+Enum dm_loai_chang {
+  lay_hang
+  trung_chuyen
+  giao_hang
+}
+
+Enum dm_trang_thai_chang {
+  chua_bat_dau
+  dang_di_chuyen
+  hoan_thanh
+}
+
+Enum dm_loai_kho {
+  tong
+  trung_chuyen
+  dia_phuong
+}
+
+Enum dm_trang_thai_kho {
+  hoat_dong
+  tam_dung
+}
+
+Enum dm_loai_phuong_tien {
+  xe_tai
+  xe_may
+  container
+}
+
+Enum dm_trang_thai_phuong_tien {
+  san_sang
+  bao_tri
+  dang_su_dung
+}
+
+Enum dm_trang_thai_tai_xe {
+  san_sang
+  dang_giao_hang
+  nghi_phep
+}
+
+Enum dm_trang_thai_hoa_don {
+  chua_thanh_toan
+  da_thanh_toan
+  qua_han
+}
+
+// Bảng dữ liệu (Tables)
+
+Table khach_hang {
+  ma_khach_hang uuid [pk, default: `uuid_generate_v7()`]
+  ho_ten varchar(200) [not null]
+  email varchar(254) [not null]
+  so_dien_thoai varchar(20)
+  ten_cong_ty varchar(200)
+  loai_khach_hang dm_loai_khach_hang [not null]
+  duong varchar(300)
+  thanh_pho varchar(100)
+  tinh varchar(100)
+  ma_buu_chinh varchar(20)
+  quoc_gia varchar(100)
+  vi_do double_precision
+  kinh_do double_precision
+  ngay_tao timestamptz [not null, default: `now()`]
+}
+
+Table loai_dich_vu {
+  ma_loai_dich_vu uuid [pk, default: `uuid_generate_v7()`]
+  ten_loai varchar(50) [not null]
+  mo_ta text
+  gia_co_ban numeric(10,2) [not null]
+  so_ngay_toi_thieu int [not null]
+  so_ngay_toi_da int [not null]
+  trang_thai_hoat_dong boolean [not null, default: true]
+}
+
+Table phuong_tien {
+  ma_phuong_tien uuid [pk, default: `uuid_generate_v7()`]
+  loai_phuong_tien dm_loai_phuong_tien [not null]
+  bien_so varchar(20) [unique, not null]
+  tai_trong_kg numeric(10,2) [not null]
+  the_tich_m3 numeric(10,2)
+  trang_thai dm_trang_thai_phuong_tien [not null]
+  vi_do_hien_tai double_precision
+  kinh_do_hien_tai double_precision
+  lan_cap_nhat_cuoi timestamptz
+}
+
+Table tai_xe {
+  ma_tai_xe uuid [pk, default: `uuid_generate_v7()`]
+  ho_ten varchar(200) [not null]
+  so_dien_thoai varchar(20)
+  email varchar(254)
+  bang_lai varchar(50) [unique, not null]
+  ma_phuong_tien uuid
+  trang_thai dm_trang_thai_tai_xe [not null]
+}
+
+Table kho {
+  ma_kho uuid [pk, default: `uuid_generate_v7()`]
+  ten_kho varchar(200) [not null]
+  duong varchar(300) [not null]
+  thanh_pho varchar(100) [not null]
+  tinh varchar(100)
+  ma_buu_chinh varchar(20) [not null]
+  quoc_gia varchar(100) [not null]
+  vi_do double_precision
+  kinh_do double_precision
+  suc_chua int
+  loai_kho dm_loai_kho [not null]
+  trang_thai dm_trang_thai_kho [not null]
+}
+
+Table van_don {
+  ma_van_don uuid [pk, default: `uuid_generate_v7()`]
+  ma_theo_doi varchar(30) [unique, not null]
+  ma_khach_hang uuid [not null]
+  dia_chi_gui varchar(500) [not null]
+  dia_chi_nhan varchar(500) [not null]
+  ma_loai_dich_vu uuid [not null]
+  trang_thai dm_trang_thai_van_don [not null]
+  trong_luong_kg numeric(10,2) [not null]
+  chieu_dai_cm real
+  chieu_rong_cm real
+  chieu_cao_cm real
+  gia_tri_khai_bao numeric(12,2)
+  chi_dan_dac_biet text
+  sdt_nguoi_nhan varchar(20)
+  so_kien int [not null, default: 1]
+  ngay_giao_du_kien timestamptz
+  ngay_giao_thuc_te timestamptz
+  ngay_tao timestamptz [not null, default: `now()`]
+}
+
+Table chang_van_chuyen {
+  ma_chang uuid [pk, default: `uuid_generate_v7()`]
+  loai_chang dm_loai_chang [not null]
+  ma_kho_xuat_phat uuid
+  ma_kho_dich uuid
+  ma_phuong_tien uuid
+  ma_tai_xe uuid
+  trang_thai dm_trang_thai_chang [not null]
+  thoi_gian_khoi_hanh timestamptz
+  thoi_gian_den timestamptz
+}
+
+Table chi_tiet_chang {
+  ma_chang uuid
+  ma_van_don uuid
+  trang_thai_quet_ma varchar(50) [default: 'da_len_xe']
+  
+  Indexes {
+    (ma_chang, ma_van_don) [pk]
+  }
+}
+
+Table su_kien_theo_doi {
+  ma_su_kien uuid [pk, default: `uuid_generate_v7()`]
+  ma_van_don uuid [not null]
+  trang_thai dm_trang_thai_theo_doi [not null]
+  vi_do double_precision
+  kinh_do double_precision
+  mo_ta_vi_tri varchar(300)
+  thoi_gian_su_kien timestamptz [not null]
+  ghi_chu text
+}
+
+Table su_co {
+  ma_su_co uuid [pk, default: `uuid_generate_v7()`]
+  ma_van_don uuid [not null]
+  ma_chang uuid
+  loai_su_co dm_loai_su_co [not null]
+  mo_ta text
+  muc_do dm_muc_do [not null]
+  trang_thai dm_trang_thai_su_co [not null]
+  thoi_gian_bao_cao timestamptz [not null]
+  thoi_gian_xu_ly timestamptz
+}
+
+Table hoa_don {
+  ma_hoa_don uuid [pk, default: `uuid_generate_v7()`]
+  ma_van_don uuid [unique, not null]
+  ma_khach_hang uuid [not null]
+  tong_truoc_thue numeric(12,2) [not null]
+  thue numeric(12,2) [not null]
+  tong_tien numeric(12,2) [not null]
+  trang_thai dm_trang_thai_hoa_don [not null]
+  han_thanh_toan date [not null]
+  thoi_gian_thanh_toan timestamptz
+  ngay_tao timestamptz [not null, default: `now()`]
+}
+
+// Thiết lập Mối quan hệ (Relationships)
+
+// 1:N Khách hàng -> Vận đơn
+Ref: van_don.ma_khach_hang > khach_hang.ma_khach_hang
+
+// 1:N Khách hàng -> Hóa đơn
+Ref: hoa_don.ma_khach_hang > khach_hang.ma_khach_hang
+
+// 1:1 Vận đơn -> Hóa đơn
+Ref: hoa_don.ma_van_don - van_don.ma_van_don
+
+// 1:N Loại dịch vụ -> Vận đơn
+Ref: van_don.ma_loai_dich_vu > loai_dich_vu.ma_loai_dich_vu
+
+// 1:N Phương tiện -> Tài xế (driven by)
+Ref: tai_xe.ma_phuong_tien > phuong_tien.ma_phuong_tien
+
+// 1:N Kho xuất phát -> Chặng vận chuyển
+Ref: chang_van_chuyen.ma_kho_xuat_phat > kho.ma_kho
+
+// 1:N Kho đích -> Chặng vận chuyển
+Ref: chang_van_chuyen.ma_kho_dich > kho.ma_kho
+
+// 1:N Phương tiện -> Chặng vận chuyển
+Ref: chang_van_chuyen.ma_phuong_tien > phuong_tien.ma_phuong_tien
+
+// 1:N Tài xế -> Chặng vận chuyển
+Ref: chang_van_chuyen.ma_tai_xe > tai_xe.ma_tai_xe
+
+// N:N Vận đơn <-> Chặng vận chuyển qua chi_tiet_chang
+Ref: chi_tiet_chang.ma_chang > chang_van_chuyen.ma_chang [delete: cascade]
+Ref: chi_tiet_chang.ma_van_don > van_don.ma_van_don [delete: cascade]
+
+// 1:N Vận đơn -> Sự kiện theo dõi
+Ref: su_kien_theo_doi.ma_van_don > van_don.ma_van_don [delete: cascade]
+
+// 1:N Vận đơn -> Sự cố
+Ref: su_co.ma_van_don > van_don.ma_van_don [delete: cascade]
+
+// 1:N Chặng vận chuyển -> Sự cố
+Ref: su_co.ma_chang > chang_van_chuyen.ma_chang
