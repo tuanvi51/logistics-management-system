@@ -14,8 +14,8 @@ Tài liệu này tổng hợp chi tiết các nâng cấp về mặt cấu trúc
 | **Database Views** | Không có View báo cáo | **Xây dựng 2 Views hỗ trợ kết xuất dữ liệu:**<br>1. `v_hanh_trinh_chi_tiet`: Trực quan hóa chặng đi và thông tin bưu tá.<br>2. `v_bao_cao_doanh_thu_khach_hang`: Phục vụ đối soát công nợ tài chính của doanh nghiệp. |
 | **Indexes (Hiệu năng)** | Chỉ có chỉ mục Khóa chính | **Đóng thêm 6 B-Tree Indexes** trên toàn bộ các cột khóa ngoại thường xuyên tham gia phép `JOIN` và các trường thời gian phục vụ sắp xếp nhằm triệt tiêu quét tuần tự (Seq Scan). |
 | **Query Plans** | Các câu lệnh truy vấn tĩnh | Tích hợp kịch bản kiểm thử Trigger trực quan và các câu lệnh phân tích hiệu năng truy vấn chi tiết bằng `EXPLAIN ANALYZE` trong [Queries.sql](./Queries.sql). |
-| **GUI Application** | Chưa có giao diện người dùng | Phát triển ứng dụng Desktop quản trị [gui_app.py](./gui_app.py) (Tkinter Modern Dark Mode):<br>- Tự động điền tài khoản kết nối.<br>- Tự động tải hành trình vận đơn khi kết nối thành công.<br>- Trực quan hóa trạng thái và hóa đơn bằng mã màu (Xanh/Cam/Đỏ) chuyên nghiệp. |
-| **Benchmark Tool** | Chưa có công cụ đo đạc | Phát triển script [benchmark.py](./benchmark.py) chạy đo đạc độ trễ truy vấn thực tế và tự động xuất dữ liệu ra tệp [performance_report.md](./performance_report.md). |
+| **GUI Application** | Chưa có giao diện người dùng | Phát triển ứng dụng Desktop quản trị bằng **Java Swing** [LogisticsGUI.java](./java-app/src/com/logistics/gui/LogisticsGUI.java) (Modern Dark Mode):<br>- Bảng điều khiển kết nối cơ sở dữ liệu linh hoạt.<br>- Tự động tải hành trình vận đơn khi kết nối thành công.<br>- Trực quan hóa trạng thái và hóa đơn bằng mã màu (Xanh/Cam/Đỏ) chuyên nghiệp. |
+| **Benchmark Tool** | Chưa có công cụ đo đạc | Phát triển ứng dụng đo đạc hiệu năng **Java** [BenchmarkApp.java](./java-app/src/com/logistics/benchmark/BenchmarkApp.java) chạy đo đạc độ trễ truy vấn thực tế và tự động xuất dữ liệu ra tệp [performance_report.md](./performance_report.md). |
 
 ---
 
@@ -37,9 +37,10 @@ Tài liệu này tổng hợp chi tiết các nâng cấp về mặt cấu trúc
 *   **Bổ sung Chương I:** Viết mới phần Tiêu điểm dự án và Yêu cầu nghiệp vụ (Focus Description) để làm rõ bối cảnh ứng dụng thực tế của hệ thống Logistics.
 *   **Mô tả kỹ thuật nâng cao:** Cập nhật tài liệu thuyết minh chi tiết cho các hàm tự động, trigger, view, index và cấu hình mã nguồn mới được bổ sung.
 
-### 2.5. Ứng dụng Desktop quản trị: [gui_app.py](./gui_app.py)
+### 2.5. Ứng dụng Desktop quản trị và Đo hiệu năng: [java-app/](./java-app/)
 *   **Trực quan hóa dữ liệu:** Sử dụng mã màu (Đỏ cho sự cố thất lạc/hóa đơn quá hạn, Cam cho hoàn hàng/chưa thanh toán, Xanh lục cho đã giao/đã thanh toán, Xanh dương cho tài xế đang chạy chặng).
-*   **Tự động hóa UX:** Khi kết nối cơ sở dữ liệu, ứng dụng tự động hiển thị tab đầu tiên và thực thi tìm kiếm thông tin hành trình của mã vận đơn mặc định.
+*   **Tự động hóa UX:** Khi kết nối cơ sở dữ liệu thành công, ứng dụng tự động tải dữ liệu của cả 3 tab (Package Tracking, Invoices & Finance, Drivers Workload) và hiển thị thông tin hành trình mặc định.
+*   **Benchmark tích hợp:** [BenchmarkApp.java](./java-app/src/com/logistics/benchmark/BenchmarkApp.java) thực hiện đo đạc độ trễ truy vấn tự động và cập nhật trực tiếp vào file báo cáo hiệu năng.
 
 ### 2.6. Sơ đồ đặc tả: [schema.dbml](./schema.dbml)
 *   Đồng bộ hóa toàn bộ các chỉnh sửa vật lý (enum mới, quy tắc xóa khóa ngoại `ON DELETE SET NULL`) vào tệp đặc tả sơ đồ DBML.

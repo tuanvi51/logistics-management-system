@@ -257,27 +257,24 @@ Nhằm tăng tốc các truy vấn JOIN phức tạp và các bộ sắp xếp, 
 
 ## V. HƯỚNG DẪN SỬ DỤNG CÁC ỨNG DỤNG BỔ TRỢ (BONUS FEATURES)
 
-Dự án phát triển thêm hai ứng dụng bổ trợ bằng ngôn ngữ Python để chứng minh khả năng kết nối cơ sở dữ liệu và cung cấp giao diện quản trị trực quan:
+Dự án phát triển ứng dụng bổ trợ viết bằng ngôn ngữ Java (OOP) kết nối trực tiếp cơ sở dữ liệu PostgreSQL thực tế:
 
-### 1. Ứng dụng giao diện đồ họa Desktop (GUI Application)
-*   **File nguồn:** [gui_app.py](file:///d:/DBLAB/Prj/gui_app.py)
-*   **Mục đích:** Ứng dụng Desktop viết bằng thư viện `Tkinter` mặc định của Python, kết nối trực tiếp đến PostgreSQL để phục vụ công tác quản trị bưu cục.
+### 1. Ứng dụng giao diện đồ họa Desktop (Java Swing GUI Dashboard)
+*   **Thư mục nguồn:** [java-app/src/com/logistics/gui/](file:///d:/DBLAB/Prj/java-app/src/com/logistics/gui/)
+*   **Mục đích:** Bảng điều khiển quản trị (Swing GUI Dashboard) kết nối cơ sở dữ liệu động, hỗ trợ theo dõi trực quan trạng thái vận chuyển, hóa đơn tài chính và hiệu suất lái xe.
 *   **Chức năng chính:**
-    *   *Form Kết nối:* Nhập các thông tin IP, Port, DB Name, User, Password kết nối động đến cơ sở dữ liệu.
-    *   *Tra cứu đơn hàng (Tracking):* Nhập mã tracking (ví dụ: `VĐ-HN-HCMC-001`) để hiển thị trực quan thông tin gói hàng và danh sách các sự kiện timeline lịch sử hành trình được tải trực tiếp từ DB.
-    *   *Đối soát hóa đơn (Finance):* Hiển thị bảng danh sách các hóa đơn, người gửi, số tiền trước thuế, VAT, tổng cước và trạng thái công nợ.
-    *   *Hiệu suất nhân sự (Drivers):* Bảng thống kê xếp hạng số chuyến đi đã hoàn thành và số giờ lái thực tế của các tài xế trong hệ thống.
+    *   *Form Kết nối:* Nhập các thông tin Host, Port, DB Name, User, Password kết nối động.
+    *   *Tra cứu đơn hàng (Package Tracking):* Tra cứu mã tracking (ví dụ: `VĐ-HN-HCMC-001`) hiển thị chi tiết hành trình chặng và lịch sử trạng thái theo thời gian thực (được định dạng mã màu Neon hiện đại).
+    *   *Đối soát hóa đơn (Invoices & Finance):* Hiển thị bảng tổng hợp hóa đơn cước phí, VAT, người gửi và trạng thái thanh toán.
+    *   *Hiệu suất nhân sự (Drivers Workload):* Thống kê xếp hạng số chặng hoàn thành và số giờ lái thực tế của tài xế.
 *   **Cách khởi chạy:**
-    ```bash
-    python gui_app.py
-    ```
+    *   Chạy file batch [compile.bat](file:///d:/DBLAB/Prj/java-app/compile.bat) để biên dịch toàn bộ code Java.
+    *   Chạy file batch [run_gui.bat](file:///d:/DBLAB/Prj/java-app/run_gui.bat) để khởi chạy giao diện Swing.
 
-### 2. Công cụ kiểm thử hiệu năng tự động (Benchmark CLI Tool)
-*   **File nguồn:** [benchmark.py](file:///d:/DBLAB/Prj/benchmark.py)
-*   **Mục đích:** Đo đạc tự động tốc độ phản hồi trung bình của 5 câu truy vấn nghiệp vụ và xuất tài liệu phân tích hiệu năng [performance_report.md](file:///d:/DBLAB/Prj/performance_report.md).
+### 2. Công cụ kiểm thử hiệu năng tự động (Benchmark App)
+*   **Thư mục nguồn:** [java-app/src/com/logistics/benchmark/](file:///d:/DBLAB/Prj/java-app/src/com/logistics/benchmark/)
+*   **Mục đích:** Đo đạc tự động tốc độ phản hồi trung bình của 5 câu truy vấn nghiệp vụ chính và tự động xuất kết quả phân tích hiệu năng ra tệp báo cáo [performance_report.md](file:///d:/DBLAB/Prj/performance_report.md).
 *   **Cách khởi chạy:**
-    ```bash
-    python benchmark.py
-    ```
+    *   Chạy file batch [run_benchmark.bat](file:///d:/DBLAB/Prj/java-app/run_benchmark.bat) trong terminal, nhập thông tin tài khoản kết nối PostgreSQL để chạy kiểm thử đo đạc.
 
 

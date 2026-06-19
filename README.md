@@ -6,15 +6,14 @@ Dự án phát triển Cơ sở dữ liệu và ứng dụng quản trị hệ t
 
 ## 📂 Danh mục tài nguyên dự án (Project Structure)
 
-| Tên tệp tin | Mô tả chi tiết |
+| Tên tệp tin / Thư mục | Mô tả chi tiết |
 | :--- | :--- |
 | **[database_documentation.md](./database_documentation.md)** | Tài liệu thuyết minh đầy đủ các chương (Bối cảnh, thực thể, Trigger, Function, View, Index). |
 | **[CreateTable.sql](./CreateTable.sql)** | File định nghĩa cấu trúc bảng CSDL (Schema DDL), kiểu Enum, ràng buộc `CHECK`, quy tắc xóa khóa ngoại `ON DELETE SET NULL`, các hàm Stored Functions và Triggers. |
 | **[InsertData.sql](./InsertData.sql)** | Dữ liệu mẫu hoàn chỉnh phục vụ kiểm thử và mô phỏng thực tế. |
 | **[Queries.sql](./Queries.sql)** | Các kịch bản truy vấn nghiệp vụ nâng cao, chạy thử nghiệm Trigger và lệnh đo đạc hiệu năng `EXPLAIN ANALYZE`. |
 | **[schema.dbml](./schema.dbml)** | File đặc tả quan hệ CSDL định dạng DBML để đồng bộ trực quan. |
-| **[gui_app.py](./gui_app.py)** | Ứng dụng Desktop quản trị (Python Tkinter - Modern Dark Mode) giúp tra cứu hành trình trực quan, hiển thị tài chính hóa đơn và hiệu suất tài xế. |
-| **[benchmark.py](./benchmark.py)** | Script đo đạc độ trễ truy vấn (Latency) thực tế của hệ thống. |
+| **[java-app/](./java-app/)** | Thư mục chứa mã nguồn ứng dụng Java OOP (Swing GUI Dashboard & Benchmark Tool) kết nối PostgreSQL. |
 | **[performance_report.md](./performance_report.md)** | Báo cáo chi tiết kết quả đo đạc hiệu năng và kế hoạch thực thi câu lệnh. |
 | **[changes_report.md](./changes_report.md)** | Báo cáo tóm tắt các nâng cấp, cải tiến cấu trúc vật lý và logic CSDL so với phiên bản sơ khởi. |
 
@@ -33,24 +32,28 @@ psql -U <your_username> -d <your_database> -f CreateTable.sql
 psql -U <your_username> -d <your_database> -f InsertData.sql
 ```
 
-### 2. Khởi chạy Ứng dụng Desktop Dashboard (GUI)
-Đảm bảo bạn đã cài đặt thư viện kết nối cơ sở dữ liệu `psycopg2-binary`:
+### 2. Biên dịch và Khởi chạy ứng dụng (Java OOP)
+Toàn bộ mã nguồn Java và thư viện JDBC Driver đã được đóng gói sẵn trong thư mục `java-app/`.
 
+#### Biên dịch mã nguồn Java
+Bạn mở Terminal tại thư mục `java-app/` và chạy file batch:
 ```bash
-pip install psycopg2-binary
+compile.bat
 ```
 
-Khởi chạy ứng dụng:
+#### Khởi chạy Giao diện điều hành (Swing GUI Dashboard)
+Chạy file batch:
 ```bash
-python3 gui_app.py
+run_gui.bat
 ```
-*Giao diện sẽ tự động điền cấu hình kết nối mặc định và tải hành trình của vận đơn mẫu ngay khi kết nối thành công.*
+*Giao diện sẽ hiển thị bảng điều khiển kết nối. Nhập thông tin tài khoản và mật khẩu của PostgreSQL rồi nhấn **Connect DB** để tự động liên kết dữ liệu.*
 
-### 3. Kiểm thử đo đạc hiệu năng (Benchmark)
-Để đo thời gian phản hồi thực tế của các truy vấn và cập nhật báo cáo hiệu năng:
+#### Khởi chạy Đo đạc hiệu năng truy vấn (Benchmark)
+Chạy file batch:
 ```bash
-python3 benchmark.py
+run_benchmark.bat
 ```
+*Ứng dụng sẽ tự động chạy đo thời gian trung bình của 5 câu truy vấn nghiệp vụ chính và tự động ghi đè báo cáo chi tiết vào tệp [performance_report.md](./performance_report.md).*
 
 ---
 

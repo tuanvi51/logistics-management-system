@@ -1,6 +1,6 @@
 # BÁO CÁO ĐÁNH GIÁ HIỆU NĂNG TRUY VẤN CSDL LOGISTICS
 
-Báo cáo này được tự động tạo ra bởi công cụ `benchmark.py` kết nối trực tiếp đến cơ sở dữ liệu PostgreSQL thực tế.
+Báo cáo này được tự động tạo ra bởi công cụ `BenchmarkApp` (Java) kết nối trực tiếp đến cơ sở dữ liệu PostgreSQL thực tế.
 
 ## 1. LÝ THUYẾT TỐI ƯU HÓA HỆ THỐNG
 *   **Seq Scan (Quét tuần tự):** RDBMS phải quét qua từng dòng của bảng dữ liệu để tìm kiếm kết quả. Thích hợp cho bảng nhỏ nhưng cực kỳ chậm khi dữ liệu lớn ($O(N)$).
