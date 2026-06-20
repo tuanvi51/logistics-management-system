@@ -44,11 +44,14 @@ public class ModernTheme {
     }
 
     public static void styleButton(JButton btn, Color bg, Color fg) {
+        btn.setOpaque(true);
+        btn.setContentAreaFilled(true);
+        btn.setBorderPainted(false);
         btn.setBackground(bg);
         btn.setForeground(fg);
         btn.setFont(FONT_BODY_BOLD);
         btn.setFocusPainted(false);
-        btn.setBorder(BorderFactory.createEmptyBorder(5, 12, 5, 12));
+        btn.setBorder(BorderFactory.createEmptyBorder(6, 14, 6, 14));
     }
 
     // Custom Table Cell Renderer to apply Dark Mode styling & conditional colors
