@@ -12,13 +12,13 @@ import javax.swing.JTextField;
 import javax.swing.table.DefaultTableCellRenderer;
 
 public class ModernTheme {
-    public static final Color BG_MAIN = new Color(0x1e, 0x1e, 0x24);      // Nền chính tối
-    public static final Color BG_CARD = new Color(0x2b, 0x2b, 0x36);      // Nền thẻ/bảng
-    public static final Color FG_TEXT = new Color(0xf0, 0xf0, 0xf5);      // Chữ trắng sáng
-    public static final Color ACCENT_BLUE = new Color(0x00, 0xad, 0xb5);  // Xanh Neon
-    public static final Color ACCENT_RED = new Color(0xff, 0x2e, 0x63);   // Đỏ Neon
-    public static final Color ACCENT_GREEN = new Color(0x23, 0xc5, 0x8f); // Xanh lục
-    public static final Color ACCENT_ORANGE = new Color(0xff, 0xaa, 0x00);// Cam
+    public static final Color BG_MAIN = new Color(0xf4, 0xf5, 0xf8);      // Nền chính sáng
+    public static final Color BG_CARD = new Color(0xff, 0xff, 0xff);      // Nền thẻ/bảng trắng tinh
+    public static final Color FG_TEXT = new Color(0x2b, 0x2b, 0x36);      // Chữ tối/đen xám
+    public static final Color ACCENT_BLUE = new Color(0x00, 0x7b, 0xff);  // Xanh dương nổi bật
+    public static final Color ACCENT_RED = new Color(0xc0, 0x39, 0x2b);   // Đỏ sậm dễ đọc
+    public static final Color ACCENT_GREEN = new Color(0x27, 0xae, 0x60); // Xanh lá sậm dễ đọc
+    public static final Color ACCENT_ORANGE = new Color(0xd3, 0x54, 0x00);// Cam sậm dễ đọc
 
     public static final Font FONT_TITLE = new Font("Segoe UI", Font.BOLD, 18);
     public static final Font FONT_HEADER = new Font("Segoe UI", Font.BOLD, 12);
@@ -40,7 +40,7 @@ public class ModernTheme {
         tf.setForeground(FG_TEXT);
         tf.setCaretColor(FG_TEXT);
         tf.setFont(FONT_BODY);
-        tf.setBorder(BorderFactory.createLineBorder(BG_MAIN, 1));
+        tf.setBorder(BorderFactory.createLineBorder(new Color(0xcc, 0xcc, 0xcc), 1));
     }
 
     public static void styleButton(JButton btn, Color bg, Color fg) {

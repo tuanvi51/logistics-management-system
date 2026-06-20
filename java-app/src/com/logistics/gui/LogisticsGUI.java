@@ -127,7 +127,7 @@ public class LogisticsGUI extends JFrame {
         connPanel.setBackground(ModernTheme.BG_MAIN);
         
         TitledBorder titledBorder = BorderFactory.createTitledBorder(
-                BorderFactory.createLineBorder(ModernTheme.BG_CARD, 2),
+                BorderFactory.createLineBorder(new java.awt.Color(0xcc, 0xcc, 0xcc), 1),
                 " Database Connection Settings ",
                 TitledBorder.LEFT,
                 TitledBorder.TOP,
@@ -199,13 +199,13 @@ public class LogisticsGUI extends JFrame {
         pfPassword.setBackground(ModernTheme.BG_CARD);
         pfPassword.setForeground(ModernTheme.FG_TEXT);
         pfPassword.setCaretColor(ModernTheme.FG_TEXT);
-        pfPassword.setBorder(BorderFactory.createLineBorder(ModernTheme.BG_MAIN, 1));
+        pfPassword.setBorder(BorderFactory.createLineBorder(new java.awt.Color(0xcc, 0xcc, 0xcc), 1));
         connPanel.add(pfPassword, gbc);
 
         gbc.gridx = 4;
         gbc.gridwidth = 2;
         btnConnect = new JButton(" Connect DB ");
-        ModernTheme.styleButton(btnConnect, ModernTheme.ACCENT_BLUE, ModernTheme.BG_MAIN);
+        ModernTheme.styleButton(btnConnect, ModernTheme.ACCENT_BLUE, java.awt.Color.WHITE);
         connPanel.add(btnConnect, gbc);
 
         // Action Listener for Connect
@@ -236,6 +236,7 @@ public class LogisticsGUI extends JFrame {
             pfPassword.setEnabled(false);
             btnConnect.setText(" Connected ");
             btnConnect.setBackground(ModernTheme.ACCENT_GREEN);
+            btnConnect.setForeground(java.awt.Color.WHITE);
             btnConnect.setEnabled(false);
 
             toggleTabsState(true);
@@ -276,7 +277,7 @@ public class LogisticsGUI extends JFrame {
         searchBar.add(tfTrackingNum);
 
         btnSearch = new JButton(" Search Journey ");
-        ModernTheme.styleButton(btnSearch, ModernTheme.ACCENT_BLUE, ModernTheme.BG_MAIN);
+        ModernTheme.styleButton(btnSearch, ModernTheme.ACCENT_BLUE, java.awt.Color.WHITE);
         searchBar.add(btnSearch);
 
         btnSearch.addActionListener(e -> searchTracking());
