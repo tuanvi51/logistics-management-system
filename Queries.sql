@@ -204,12 +204,14 @@ WHERE c.ma_phuong_tien = (SELECT ma_phuong_tien FROM phuong_tien WHERE bien_so =
   AND c.trang_thai = 'dang_di_chuyen';
 
 -- Gọi Procedure cập nhật tọa độ tại Ngã ba Đồng Lộc (Hà Tĩnh)
-CALL sp_cap_nhat_vi_tri_xe(
-    (SELECT ma_phuong_tien FROM phuong_tien WHERE bien_so = '51D-987.65'),
-    18.4556,
-    105.7025,
-    'Ngã ba Đồng Lộc, Hà Tĩnh'
-);
+-- (Sử dụng khối lệnh DO để truyền tham số từ câu truy vấn con do PostgreSQL không hỗ trợ subquery trực tiếp trong CALL)
+DO $$
+DECLARE
+    v_xe_id UUID;
+BEGIN
+    SELECT ma_phuong_tien INTO v_xe_id FROM phuong_tien WHERE bien_so = '51D-987.65';
+    CALL sp_cap_nhat_vi_tri_xe(v_xe_id, 18.4556, 105.7025, 'Ngã ba Đồng Lộc, Hà Tĩnh');
+END $$;
 
 -- => KIỂM TRA: Vị trí xe tải đã được cập nhật thành công chưa?
 SELECT bien_so, vi_do_hien_tai, kinh_do_hien_tai, lan_cap_nhat_cuoi 
