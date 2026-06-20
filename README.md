@@ -35,25 +35,40 @@ psql -U <your_username> -d <your_database> -f InsertData.sql
 ### 2. Biên dịch và Khởi chạy ứng dụng (Java OOP)
 Toàn bộ mã nguồn Java và thư viện JDBC Driver đã được đóng gói sẵn trong thư mục `java-app/`.
 
+Bạn mở Terminal/Command Prompt tại thư mục `java-app/` và thực thi:
+
 #### Biên dịch mã nguồn Java
-Bạn mở Terminal tại thư mục `java-app/` và chạy file batch:
-```bash
-compile.bat
-```
+*   **Trên Windows:**
+    ```cmd
+    compile.bat
+    ```
+*   **Trên macOS / Linux:**
+    ```bash
+    ./compile.sh
+    ```
 
 #### Khởi chạy Giao diện điều hành (Swing GUI Dashboard)
-Chạy file batch:
-```bash
-run_gui.bat
-```
+*   **Trên Windows:**
+    ```cmd
+    run_gui.bat
+    ```
+*   **Trên macOS / Linux:**
+    ```bash
+    ./run_gui.sh
+    ```
 *Giao diện sẽ hiển thị bảng điều khiển kết nối. Nhập thông tin tài khoản và mật khẩu của PostgreSQL rồi nhấn **Connect DB** để tự động liên kết dữ liệu.*
 
 #### Khởi chạy Đo đạc hiệu năng truy vấn (Benchmark)
-Chạy file batch:
-```bash
-run_benchmark.bat
-```
+*   **Trên Windows:**
+    ```cmd
+    run_benchmark.bat
+    ```
+*   **Trên macOS / Linux:**
+    ```bash
+    ./run_benchmark.sh
+    ```
 *Ứng dụng sẽ tự động chạy đo thời gian trung bình của 5 câu truy vấn nghiệp vụ chính và tự động ghi đè báo cáo chi tiết vào tệp [performance_report.md](./performance_report.md).*
+
 
 ---
 
