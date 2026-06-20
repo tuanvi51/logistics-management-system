@@ -24,6 +24,7 @@ DROP TABLE IF EXISTS chi_tiet_chang CASCADE;
 DROP TABLE IF EXISTS hoa_don CASCADE;
 DROP TABLE IF EXISTS su_co CASCADE;
 DROP TABLE IF EXISTS su_kien_theo_doi CASCADE;
+DROP PROCEDURE IF EXISTS sp_cap_nhat_vi_tri_xe CASCADE;
 DROP TABLE IF EXISTS chang_van_chuyen CASCADE;
 DROP TABLE IF EXISTS van_don CASCADE;
 DROP TABLE IF EXISTS kho CASCADE;
@@ -261,6 +262,39 @@ BEGIN
     r_tong_truoc_thue := v_gia_co_ban + (v_trong_luong_tinh_cuoc * 5000.00);
     r_thue := r_tong_truoc_thue * 0.10; -- VAT 10%
     r_tong_tien := r_tong_truoc_thue + r_thue;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Thủ tục tự động cập nhật định vị GPS của xe và đồng bộ mốc sự kiện hành trình cho các đơn hàng trên xe
+CREATE OR REPLACE PROCEDURE sp_cap_nhat_vi_tri_xe(
+    p_ma_phuong_tien UUID,
+    p_vi_do DOUBLE PRECISION,
+    p_kinh_do DOUBLE PRECISION,
+    p_mo_ta_vi_tri VARCHAR
+)
+AS $$
+BEGIN
+    -- 1. Cập nhật vị trí hiện tại của xe
+    UPDATE phuong_tien
+    SET vi_do_hien_tai = p_vi_do,
+        kinh_do_hien_tai = p_kinh_do,
+        lan_cap_nhat_cuoi = CURRENT_TIMESTAMP
+    WHERE ma_phuong_tien = p_ma_phuong_tien;
+
+    -- 2. Tự động ghi nhận sự kiện trung chuyển mới cho tất cả các đơn hàng đang có trên xe ở các chặng đang di chuyển
+    INSERT INTO su_kien_theo_doi (ma_van_don, trang_thai, vi_do, kinh_do, mo_ta_vi_tri, thoi_gian_su_kien, ghi_chu)
+    SELECT 
+        ct.ma_van_don,
+        'dang_trung_chuyen'::dm_trang_thai_theo_doi,
+        p_vi_do,
+        p_kinh_do,
+        p_mo_ta_vi_tri,
+        CURRENT_TIMESTAMP,
+        'Cập nhật hành trình tự động từ định vị thiết bị GPS của phương tiện.'
+    FROM chang_van_chuyen c
+    JOIN chi_tiet_chang ct ON c.ma_chang = ct.ma_chang
+    WHERE c.ma_phuong_tien = p_ma_phuong_tien 
+      AND c.trang_thai = 'dang_di_chuyen';
 END;
 $$ LANGUAGE plpgsql;
 

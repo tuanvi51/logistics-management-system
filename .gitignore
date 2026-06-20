@@ -5,3 +5,9 @@ __pycache__/
 .DS_Store
 java-app/out/
 *.class
+
+# LaTeX auxiliary files
+*.aux
+*.log
+*.out
+*.toc

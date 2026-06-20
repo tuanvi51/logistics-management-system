@@ -101,6 +101,59 @@ ORDER BY s.muc_do DESC, s.thoi_gian_bao_cao DESC;
 
 
 -- ==============================================================================
+-- QUERY 6: Thống kê đơn hàng giao trễ hạn và chuẩn hóa thông tin người nhận
+-- Nghiệp vụ: Lọc các đơn hàng đã giao (da_giao) nhưng ngày giao thực tế muộn hơn ngày giao dự kiến. 
+-- Sử dụng các hàm xử lý chuỗi để chuẩn hóa thông tin hiển thị người nhận (viết hoa, định dạng số điện thoại ẩn các số cuối)
+-- và tính toán chính xác khoảng thời gian trễ bằng các hàm Date/Time.
+-- ==============================================================================
+SELECT 
+    v.ma_theo_doi,
+    UPPER(TRIM(v.dia_chi_nhan)) AS dia_chi_nhan_chuan_hoa,
+    -- Che giấu 3 số cuối của số điện thoại người nhận để bảo mật thông tin
+    CONCAT(SUBSTRING(v.sdt_nguoi_nhan FROM 1 FOR LENGTH(v.sdt_nguoi_nhan) - 3), '***') AS sdt_nguoi_nhan_bao_mat,
+    v.ngay_giao_du_kien,
+    v.ngay_giao_thuc_te,
+    -- Tính số ngày và giờ giao trễ
+    AGE(v.ngay_giao_thuc_te, v.ngay_giao_du_kien) AS thoi_gian_tre,
+    -- Trích xuất số ngày trễ cụ thể dưới dạng số thực
+    ROUND((EXTRACT(EPOCH FROM (v.ngay_giao_thuc_te - v.ngay_giao_du_kien)) / 86400)::numeric, 1) AS so_ngay_tre
+FROM van_don v
+WHERE v.trang_thai = 'da_giao'
+  AND v.ngay_giao_thuc_te > v.ngay_giao_du_kien
+ORDER BY so_ngay_tre DESC;
+
+
+-- ==============================================================================
+-- QUERY 7: Tìm kiếm các khách hàng doanh nghiệp có tổng tiền hóa đơn lớn hơn mức trung bình chung
+-- Nghiệp vụ: Phòng kế toán cần lập danh sách các tài khoản doanh nghiệp lớn (VIP) có tổng doanh thu đóng góp vượt trội.
+-- Sử dụng truy vấn con (nested query) lồng trong điều kiện HAVING kết hợp GROUP BY để lọc kết quả.
+-- ==============================================================================
+SELECT 
+    k.ma_khach_hang,
+    k.ho_ten,
+    k.ten_cong_ty,
+    COUNT(h.ma_hoa_don) AS so_hoa_don_da_phat_hanh,
+    SUM(h.tong_tien) AS tong_tien_hoa_don,
+    ROUND(AVG(h.tong_tien)::numeric, 2) AS gia_tri_hoa_don_trung_binh
+FROM khach_hang k
+JOIN hoa_don h ON k.ma_khach_hang = h.ma_khach_hang
+WHERE k.loai_khach_hang = 'doanh_nghiep'
+GROUP BY k.ma_khach_hang, k.ho_ten, k.ten_cong_ty
+HAVING SUM(h.tong_tien) > (
+    -- Truy vấn con: Tính tổng chi tiêu trung bình của một khách hàng doanh nghiệp
+    SELECT AVG(tong_chi_tieu_dn)
+    FROM (
+        SELECT SUM(h2.tong_tien) AS tong_chi_tieu_dn
+        FROM khach_hang k2
+        JOIN hoa_don h2 ON k2.ma_khach_hang = h2.ma_khach_hang
+        WHERE k2.loai_khach_hang = 'doanh_nghiep'
+        GROUP BY k2.ma_khach_hang
+    ) sub
+)
+ORDER BY tong_tien_hoa_don DESC;
+
+
+-- ==============================================================================
 -- PHẦN III: KỊCH BẢN KIỂM THỬ TỰ ĐỘNG HÓA NGHIỆP VỤ (CORRECTNESS TEST-CASES)
 -- ==============================================================================
 
@@ -137,6 +190,37 @@ SELECT ma_theo_doi, trang_thai, ngay_giao_thuc_te FROM van_don WHERE ma_theo_doi
 
 -- => KIỂM TRA: Có tự động sinh ra sự kiện timeline trạng thái 'da_giao' tại địa chỉ nhận không?
 SELECT * FROM su_kien_theo_doi WHERE ma_van_don = (SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-TEST-TRIGGER-001') ORDER BY thoi_gian_su_kien ASC;
+
+
+-- 3. Thử nghiệm Stored Procedure: sp_cap_nhat_vi_tri_xe
+-- Nghiệp vụ: Xe đang chạy (ví dụ biển số '51D-987.65') gửi thông tin GPS hiện tại về hệ thống.
+-- Hệ thống cập nhật GPS cho xe và tự động sinh sự kiện 'dang_trung_chuyen' cho các đơn hàng trên xe.
+-- Trước hết, xem chặng đang chạy của xe này chở những đơn hàng nào:
+SELECT v.ma_theo_doi, ct.trang_thai_quet_ma
+FROM chang_van_chuyen c
+JOIN chi_tiet_chang ct ON c.ma_chang = ct.ma_chang
+JOIN van_don v ON ct.ma_van_don = v.ma_van_don
+WHERE c.ma_phuong_tien = (SELECT ma_phuong_tien FROM phuong_tien WHERE bien_so = '51D-987.65')
+  AND c.trang_thai = 'dang_di_chuyen';
+
+-- Gọi Procedure cập nhật tọa độ tại Ngã ba Đồng Lộc (Hà Tĩnh)
+CALL sp_cap_nhat_vi_tri_xe(
+    (SELECT ma_phuong_tien FROM phuong_tien WHERE bien_so = '51D-987.65'),
+    18.4556,
+    105.7025,
+    'Ngã ba Đồng Lộc, Hà Tĩnh'
+);
+
+-- => KIỂM TRA: Vị trí xe tải đã được cập nhật thành công chưa?
+SELECT bien_so, vi_do_hien_tai, kinh_do_hien_tai, lan_cap_nhat_cuoi 
+FROM phuong_tien WHERE bien_so = '51D-987.65';
+
+-- => KIỂM TRA: Đơn hàng trên xe đã tự động được thêm sự kiện timeline định vị chưa?
+SELECT s.ma_van_don, v.ma_theo_doi, s.trang_thai, s.vi_do, s.kinh_do, s.mo_ta_vi_tri, s.thoi_gian_su_kien
+FROM su_kien_theo_doi s
+JOIN van_don v ON s.ma_van_don = v.ma_van_don
+WHERE v.ma_theo_doi = 'VĐ-HN-HCMC-001'
+ORDER BY s.thoi_gian_su_kien DESC;
 
 
 -- ==============================================================================
