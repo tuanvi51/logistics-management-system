@@ -11,3 +11,9 @@ java-app/out/
 *.log
 *.out
 *.toc
+
+# Local-only report and presentation study files
+Báo_cáo_CSDL_Final.pdf
+Báo_cáo_CSDL_Final.tex
+Image_Query/
+queries_study_guide.md
