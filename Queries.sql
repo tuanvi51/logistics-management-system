@@ -210,7 +210,7 @@ DECLARE
     v_xe_id UUID;
 BEGIN
     SELECT ma_phuong_tien INTO v_xe_id FROM phuong_tien WHERE bien_so = '51D-987.65';
-    CALL sp_cap_nhat_vi_tri_xe(v_xe_id, 18.4556, 105.7025, 'Ngã ba Đồng Lộc, Hà Tĩnh');
+    CALL sp_cap_nhat_vi_tri_xe(v_xe_id, 18.4556::double precision, 105.7025::double precision, 'Ngã ba Đồng Lộc, Hà Tĩnh');
 END $$;
 
 -- => KIỂM TRA: Vị trí xe tải đã được cập nhật thành công chưa?
