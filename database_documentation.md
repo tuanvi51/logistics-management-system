@@ -212,7 +212,7 @@ Quản lý dòng tiền, thuế và trạng thái công nợ đối soát của 
 | **phuong_tien** | `1` | driven by | `N` | **tai_xe** | Một phương tiện được lái bởi nhiều tài xế (chia ca). Mỗi tài xế tại một thời điểm biên chế 1 xe. | `tai_xe.ma_phuong_tien` (Nullable) |
 | **kho** | `1` | departs from | `N` | **chang_van_chuyen** | Một kho là điểm khởi hành của nhiều chuyến xe (chặng). | `chang_van_chuyen.ma_kho_xuat_phat` |
 | **kho** | `1` | arrives at | `N` | **chang_van_chuyen** | Một kho là điểm đích tập kết của nhiều chuyến xe (chặng). | `chang_van_chuyen.ma_kho_dich` |
-| **phuong_tien** | `1` | used for | `N` | **chang_van_chuyen** | Một xe tải/xe máy được trưng dụng cho nhiều chặng vận chuyển kế tiếp nhau. | `chang_van_chuyen.ma_phuong_tien` |
+| **phuong_tien** | `1` | used for | `N` | **chang_van_chuyen** | Một phương tiện được dùng cho nhiều chặng. Phương tiện tải nặng/container dùng riêng cho chặng trung chuyển (Middle-mile), phương tiện gọn nhẹ (xe máy) dùng chung cho chặng gom (First-mile) và chặng giao (Last-mile). | `chang_van_chuyen.ma_phuong_tien` |
 | **tai_xe** | `1` | drives | `N` | **chang_van_chuyen** | Một tài xế được điều động lái nhiều chặng xe vận hành khác nhau. | `chang_van_chuyen.ma_tai_xe` |
 | **van_don** | `N` | transported in | `N` | **chang_van_chuyen** | Nhiều vận đơn xếp chung lên xe của chặng, và 1 vận đơn di chuyển qua nhiều chặng xe (N:N). | Phân rã qua bảng **chi_tiet_chang** |
 | **van_don** | `1` | tracked by | `N` | **su_kien_theo_doi** | Một vận đơn có một timeline lưu lịch sử hành trình gồm nhiều sự kiện khác nhau. | `su_kien_theo_doi.ma_van_don` |
@@ -247,10 +247,8 @@ Nhằm đáp ứng yêu cầu nâng cao về tự động hóa nghiệp vụ và
 ### 4. Chỉ mục hiệu năng (Indexes)
 Nhằm tăng tốc các truy vấn JOIN phức tạp và các bộ sắp xếp, hệ thống thiết lập thêm các chỉ mục:
 *   `idx_van_don_khach_hang` trên `van_don(ma_khach_hang)`
-*   `idx_van_don_dich_vu` trên `van_don(ma_loai_dich_vu)`
 *   `idx_hoa_don_khach_hang` trên `hoa_don(ma_khach_hang)`
 *   `idx_chi_tiet_chang_van_don` trên `chi_tiet_chang(ma_van_don)`
-*   `idx_chi_tiet_chang_chang` trên `chi_tiet_chang(ma_chang)`
 *   `idx_su_kien_thoi_gian` trên `su_kien_theo_doi(thoi_gian_su_kien)`
 
 ---

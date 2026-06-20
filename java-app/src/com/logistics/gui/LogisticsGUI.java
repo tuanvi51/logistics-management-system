@@ -272,7 +272,7 @@ public class LogisticsGUI extends JFrame {
         lblSearch.setFont(ModernTheme.FONT_BODY_BOLD);
         searchBar.add(lblSearch);
 
-        tfTrackingNum = new JTextField("VĐ-HN-HCMC-001", 20);
+        tfTrackingNum = new JTextField("VĐ-HN-DN-003", 20);
         ModernTheme.styleTextField(tfTrackingNum);
         searchBar.add(tfTrackingNum);
 

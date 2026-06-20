@@ -446,10 +446,8 @@ GROUP BY k.ma_khach_hang, k.ho_ten, k.ten_cong_ty, k.loai_khach_hang;
 
 -- Tối ưu hóa các phép toán JOIN trên khóa ngoại
 CREATE INDEX idx_van_don_khach_hang ON van_don(ma_khach_hang);
-CREATE INDEX idx_van_don_dich_vu ON van_don(ma_loai_dich_vu);
 CREATE INDEX idx_hoa_don_khach_hang ON hoa_don(ma_khach_hang);
 CREATE INDEX idx_chi_tiet_chang_van_don ON chi_tiet_chang(ma_van_don);
-CREATE INDEX idx_chi_tiet_chang_chang ON chi_tiet_chang(ma_chang);
 
 -- Tối ưu hóa việc sắp xếp timeline sự kiện hành trình
 CREATE INDEX idx_su_kien_thoi_gian ON su_kien_theo_doi(thoi_gian_su_kien);

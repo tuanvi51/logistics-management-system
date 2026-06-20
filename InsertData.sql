@@ -140,7 +140,7 @@ INSERT INTO van_don (ma_theo_doi, ma_khach_hang, dia_chi_gui, dia_chi_nhan, ma_l
 ('VĐ-HP-HCMC-013', (SELECT ma_khach_hang FROM khach_hang WHERE email = 'admin@thantoc.vn'), '12 Đường Lê Thánh Tông, Hải Phòng', '183 Nguyễn Văn Trỗi, TP. HCM', (SELECT ma_loai_dich_vu FROM loai_dich_vu WHERE ten_loai = 'Hỏa Tốc'), 'cho_xu_ly', 0.50, 15.0, 10.0, 5.0, 120000.00, 'Tài liệu mật', '0977776666', 1, CURRENT_TIMESTAMP + INTERVAL '1 day', NULL, CURRENT_TIMESTAMP - INTERVAL '1 hour'),
 ('VĐ-DN-HP-014', (SELECT ma_khach_hang FROM khach_hang WHERE email = 'mai.bui@email.com'), '12 Trần Phú, Nha Trang', '12 Đường Lê Thánh Tông, Hải Phòng', (SELECT ma_loai_dich_vu FROM loai_dich_vu WHERE ten_loai = 'Tiết Kiệm'), 'da_giao', 15.00, 70.0, 50.0, 40.0, 4000000.00, 'Hàng gia dụng', '0988887777', 3, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP - INTERVAL '1 day 4 hours', CURRENT_TIMESTAMP - INTERVAL '5 days'),
 ('VĐ-HCMC-CT-015', (SELECT ma_khach_hang FROM khach_hang WHERE email = 'binh.tran@email.com'), '789 Nguyễn Huệ, TP. HCM', '99 Mậu Thân, Cần Thơ', (SELECT ma_loai_dich_vu FROM loai_dich_vu WHERE ten_loai = 'Chuyển Phát Nhanh'), 'hoan_hang', 3.50, 30.0, 20.0, 20.0, 1300000.00, 'Sai số điện thoại', '0999998888', 1, CURRENT_TIMESTAMP - INTERVAL '2 days', NULL, CURRENT_TIMESTAMP - INTERVAL '6 days'),
-('VĐ-HN-HP-016', (SELECT ma_khach_hang FROM khach_hang WHERE email = 'an.nguyen@email.com'), '123 Đường Láng, Hà Nội', '50 Lạch Tray, Hải Phòng', (SELECT ma_loai_dich_vu FROM loai_dich_vu WHERE ten_loai = 'Chuyển Phát Nhanh'), 'cho_xu_ly', 2.00, 25.0, 20.0, 15.0, 450000.00, 'Giao chiều', '0912233445', 1, CURRENT_TIMESTAMP + INTERVAL '1 day', NULL, CURRENT_TIMESTAMP - INTERVAL '4 hours'),
+('VĐ-HN-HN-016', (SELECT ma_khach_hang FROM khach_hang WHERE email = 'an.nguyen@email.com'), '123 Đường Láng, Hà Nội', '9 Điện Biên Phủ, Hà Nội', (SELECT ma_loai_dich_vu FROM loai_dich_vu WHERE ten_loai = 'Chuyển Phát Nhanh'), 'da_giao', 2.00, 25.0, 20.0, 15.0, 450000.00, 'Giao chiều', '0912233445', 1, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP - INTERVAL '1 day 2 hours', CURRENT_TIMESTAMP - INTERVAL '2 days'),
 ('VĐ-HP-HN-017', (SELECT ma_khach_hang FROM khach_hang WHERE email = 'long.do@email.com'), '50 Lạch Tray, Hải Phòng', '9 Điện Biên Phủ, Hà Nội', (SELECT ma_loai_dich_vu FROM loai_dich_vu WHERE ten_loai = 'Tiết Kiệm'), 'da_giao', 12.00, 45.0, 40.0, 30.0, 2500000.00, 'Hàng dễ vỡ', '0913344556', 2, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP - INTERVAL '1 day 1 hour', CURRENT_TIMESTAMP - INTERVAL '3 days'),
 ('VĐ-DN-Vinh-018', (SELECT ma_khach_hang FROM khach_hang WHERE email = 'contact@donga.vn'), '12 Hàm Nghi, Đà Nẵng', '222 Lê Lợi, Vinh', (SELECT ma_loai_dich_vu FROM loai_dich_vu WHERE ten_loai = 'Chuyển Phát Nhanh'), 'dang_van_chuyen', 4.50, 30.0, 25.0, 20.0, 980000.00, NULL, '0914455667', 1, CURRENT_TIMESTAMP + INTERVAL '2 days', NULL, CURRENT_TIMESTAMP - INTERVAL '1 day'),
 ('VĐ-Vinh-HN-019', (SELECT ma_khach_hang FROM khach_hang WHERE email = 'chi.nguyen@email.com'), '222 Lê Lợi, Vinh', '9 Điện Biên Phủ, Hà Nội', (SELECT ma_loai_dich_vu FROM loai_dich_vu WHERE ten_loai = 'Tiết Kiệm'), 'da_giao', 1.00, 20.0, 10.0, 10.0, 200000.00, 'Quà tặng', '0915566778', 1, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP - INTERVAL '22 hours', CURRENT_TIMESTAMP - INTERVAL '3 days'),
@@ -176,7 +176,7 @@ INSERT INTO hoa_don (ma_van_don, ma_khach_hang, tong_truoc_thue, thue, tong_tien
 ((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HP-HCMC-013'), (SELECT ma_khach_hang FROM khach_hang WHERE email = 'admin@thantoc.vn'), 50000.00, 5000.00, 55000.00, 'chua_thanh_toan', CURRENT_DATE + 7, NULL, CURRENT_TIMESTAMP - INTERVAL '1 hour'),
 ((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-DN-HP-014'), (SELECT ma_khach_hang FROM khach_hang WHERE email = 'mai.bui@email.com'), 15000.00, 1500.00, 16500.00, 'da_thanh_toan', CURRENT_DATE + 7, CURRENT_TIMESTAMP - INTERVAL '4 days', CURRENT_TIMESTAMP - INTERVAL '5 days'),
 ((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HCMC-CT-015'), (SELECT ma_khach_hang FROM khach_hang WHERE email = 'binh.tran@email.com'), 30000.00, 3000.00, 33000.00, 'da_thanh_toan', CURRENT_DATE + 7, CURRENT_TIMESTAMP - INTERVAL '5 days', CURRENT_TIMESTAMP - INTERVAL '6 days'),
-((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-HP-016'), (SELECT ma_khach_hang FROM khach_hang WHERE email = 'an.nguyen@email.com'), 30000.00, 3000.00, 33000.00, 'chua_thanh_toan', CURRENT_DATE + 7, NULL, CURRENT_TIMESTAMP - INTERVAL '4 hours'),
+((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-HN-016'), (SELECT ma_khach_hang FROM khach_hang WHERE email = 'an.nguyen@email.com'), 30000.00, 3000.00, 33000.00, 'da_thanh_toan', CURRENT_DATE + 7, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP - INTERVAL '2 days'),
 ((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HP-HN-017'), (SELECT ma_khach_hang FROM khach_hang WHERE email = 'long.do@email.com'), 15000.00, 1500.00, 16500.00, 'da_thanh_toan', CURRENT_DATE + 5, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP - INTERVAL '3 days'),
 ((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-DN-Vinh-018'), (SELECT ma_khach_hang FROM khach_hang WHERE email = 'contact@donga.vn'), 30000.00, 3000.00, 33000.00, 'chua_thanh_toan', CURRENT_DATE + 7, NULL, CURRENT_TIMESTAMP - INTERVAL '1 day'),
 ((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-Vinh-HN-019'), (SELECT ma_khach_hang FROM khach_hang WHERE email = 'chi.nguyen@email.com'), 15000.00, 1500.00, 16500.00, 'da_thanh_toan', CURRENT_DATE + 7, CURRENT_TIMESTAMP - INTERVAL '12 hours', CURRENT_TIMESTAMP - INTERVAL '3 days'),
@@ -201,11 +201,11 @@ INSERT INTO chang_van_chuyen (ma_chang, loai_chang, ma_kho_xuat_phat, ma_kho_dic
 -- 1. hoan_thanh, trung_chuyen
 ('c0000000-0000-0000-0000-000000000001', 'trung_chuyen', (SELECT ma_kho FROM kho WHERE ten_kho = 'Kho Tổng Miền Bắc'), (SELECT ma_kho FROM kho WHERE ten_kho = 'Kho Trung Chuyển Miền Trung'), (SELECT ma_phuong_tien FROM phuong_tien WHERE bien_so = '29C-123.45'), (SELECT ma_tai_xe FROM tai_xe WHERE email = 'nam.le@logistics.com'), 'hoan_thanh', CURRENT_TIMESTAMP - INTERVAL '2 days', CURRENT_TIMESTAMP - INTERVAL '1 day'),
 -- 2. dang_di_chuyen, trung_chuyen
-('c0000000-0000-0000-0000-000000000002', 'trung_chuyen', (SELECT ma_kho FROM kho WHERE ten_kho = 'Kho Trung Chuyển Miền Trung'), (SELECT ma_kho FROM kho WHERE ten_kho = 'Kho Tổng Miền Nam'), (SELECT ma_phuong_tien FROM phuong_tien WHERE bien_so = '51D-987.65'), (SELECT ma_tai_xe FROM tai_xe WHERE email = 'duc.pham@logistics.com'), 'dang_di_chuyen', CURRENT_TIMESTAMP - INTERVAL '10 hours', NULL),
+('c0000000-0000-0000-0000-000000000002', 'trung_chuyen', (SELECT ma_kho FROM kho WHERE ten_kho = 'Kho Tổng Miền Nam'), (SELECT ma_kho FROM kho WHERE ten_kho = 'Kho Tổng Miền Bắc'), (SELECT ma_phuong_tien FROM phuong_tien WHERE bien_so = '51D-987.65'), (SELECT ma_tai_xe FROM tai_xe WHERE email = 'duc.pham@logistics.com'), 'dang_di_chuyen', CURRENT_TIMESTAMP - INTERVAL '10 hours', NULL),
 -- 3. hoan_thanh, lay_hang (Không có kho xuất phát - First mile)
 ('c0000000-0000-0000-0000-000000000003', 'lay_hang', NULL, (SELECT ma_kho FROM kho WHERE ten_kho = 'Kho Tổng Miền Bắc'), (SELECT ma_phuong_tien FROM phuong_tien WHERE bien_so = '29A-888.88'), (SELECT ma_tai_xe FROM tai_xe WHERE email = 'tai.ngo@logistics.com'), 'hoan_thanh', CURRENT_TIMESTAMP - INTERVAL '2 days 4 hours', CURRENT_TIMESTAMP - INTERVAL '2 days 2 hours'),
 -- 4. dang_di_chuyen, trung_chuyen
-('c0000000-0000-0000-0000-000000000004', 'trung_chuyen', (SELECT ma_kho FROM kho WHERE ten_kho = 'Kho Khu Vực Cửu Long'), (SELECT ma_kho FROM kho WHERE ten_kho = 'Kho Tổng Miền Nam'), (SELECT ma_phuong_tien FROM phuong_tien WHERE bien_so = '65C-111.22'), (SELECT ma_tai_xe FROM tai_xe WHERE email = 'hung.tran@logistics.com'), 'dang_di_chuyen', CURRENT_TIMESTAMP - INTERVAL '3 hours', NULL),
+('c0000000-0000-0000-0000-000000000004', 'trung_chuyen', (SELECT ma_kho FROM kho WHERE ten_kho = 'Kho Khu Vực Cửu Long'), (SELECT ma_kho FROM kho WHERE ten_kho = 'Kho Tổng Miền Bắc'), (SELECT ma_phuong_tien FROM phuong_tien WHERE bien_so = '65C-111.22'), (SELECT ma_tai_xe FROM tai_xe WHERE email = 'hung.tran@logistics.com'), 'dang_di_chuyen', CURRENT_TIMESTAMP - INTERVAL '3 hours', NULL),
 -- 5. hoan_thanh, trung_chuyen
 ('c0000000-0000-0000-0000-000000000005', 'trung_chuyen', (SELECT ma_kho FROM kho WHERE ten_kho = 'Kho Tổng Miền Bắc'), (SELECT ma_kho FROM kho WHERE ten_kho = 'Kho Cảng Hải Phòng'), (SELECT ma_phuong_tien FROM phuong_tien WHERE bien_so = '15D-333.44'), (SELECT ma_tai_xe FROM tai_xe WHERE email = 'thang.hoang@logistics.com'), 'hoan_thanh', CURRENT_TIMESTAMP - INTERVAL '1 day 4 hours', CURRENT_TIMESTAMP - INTERVAL '1 day 2 hours'),
 -- 6. hoan_thanh, trung_chuyen
@@ -229,17 +229,19 @@ INSERT INTO chang_van_chuyen (ma_chang, loai_chang, ma_kho_xuat_phat, ma_kho_dic
 -- 15. hoan_thanh, trung_chuyen
 ('c0000000-0000-0000-0000-000000000015', 'trung_chuyen', (SELECT ma_kho FROM kho WHERE ten_kho = 'Kho Trung Chuyển Miền Trung'), (SELECT ma_kho FROM kho WHERE ten_kho = 'Kho Tổng Miền Nam'), (SELECT ma_phuong_tien FROM phuong_tien WHERE bien_so = '51D-987.65'), (SELECT ma_tai_xe FROM tai_xe WHERE email = 'duc.pham@logistics.com'), 'hoan_thanh', CURRENT_TIMESTAMP - INTERVAL '1 day 12 hours', CURRENT_TIMESTAMP - INTERVAL '1 day 2 hours'),
 -- 16. chua_bat_dau, trung_chuyen (Phục vụ kiểm thử Lập kế hoạch - Chưa gán xe, chưa gán tài xế, chưa chạy)
-('c0000000-0000-0000-0000-000000000016', 'trung_chuyen', (SELECT ma_kho FROM kho WHERE ten_kho = 'Kho Tổng Miền Bắc'), (SELECT ma_kho FROM kho WHERE ten_kho = 'Kho Khu Vực Duyên Hải'), NULL, NULL, 'chua_bat_dau', NULL, NULL);
+('c0000000-0000-0000-0000-000000000016', 'trung_chuyen', (SELECT ma_kho FROM kho WHERE ten_kho = 'Kho Tổng Miền Bắc'), (SELECT ma_kho FROM kho WHERE ten_kho = 'Kho Khu Vực Duyên Hải'), NULL, NULL, 'chua_bat_dau', NULL, NULL),
+-- 17. hoan_thanh, giao_hang (Giao hàng nội thành Hà Nội)
+('c0000000-0000-0000-0000-000000000017', 'giao_hang', (SELECT ma_kho FROM kho WHERE ten_kho = 'Kho Tổng Miền Bắc'), NULL, (SELECT ma_phuong_tien FROM phuong_tien WHERE bien_so = '29A-888.88'), (SELECT ma_tai_xe FROM tai_xe WHERE email = 'tai.ngo@logistics.com'), 'hoan_thanh', CURRENT_TIMESTAMP - INTERVAL '1 day 4 hours', CURRENT_TIMESTAMP - INTERVAL '1 day 2 hours');
 
 -- ==========================================
 -- 10. CHÈN BẢNG TRUNG GIAN CHI TIẾT CHẶNG (chi_tiet_chang)
 -- ==========================================
 INSERT INTO chi_tiet_chang (ma_chang, ma_van_don, trang_thai_quet_ma) VALUES
--- Vận đơn 1: Lấy hàng (C3) -> Chặng 1 (HN-DN) -> Chặng 2 (DN-SG)
+-- Vận đơn 1: Lấy hàng (C3) -> Chặng 14 (HN-SG trực tiếp)
 ('c0000000-0000-0000-0000-000000000003', (SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-HCMC-001'), 'da_giao_den_kho'),
-('c0000000-0000-0000-0000-000000000001', (SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-HCMC-001'), 'da_giao_den_kho'),
-('c0000000-0000-0000-0000-000000000002', (SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-HCMC-001'), 'da_len_xe'),
--- Vận đơn 3: HN-DN (C1) -> Giao Đà Nẵng (C8)
+('c0000000-0000-0000-0000-000000000014', (SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-HCMC-001'), 'da_len_xe'),
+-- Vận đơn 3: Lấy hàng (C3) -> Trung chuyển (C1) -> Giao Đà Nẵng (C8)
+('c0000000-0000-0000-0000-000000000003', (SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-DN-003'), 'da_giao_den_kho'),
 ('c0000000-0000-0000-0000-000000000001', (SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-DN-003'), 'da_giao_den_kho'),
 ('c0000000-0000-0000-0000-000000000008', (SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-DN-003'), 'da_giao_den_khach'),
 -- Vận đơn 4: HN-DN (C1)
@@ -265,7 +267,12 @@ INSERT INTO chi_tiet_chang (ma_chang, ma_van_don, trang_thai_quet_ma) VALUES
 -- Vận đơn 22: HN-SG Express (C14)
 ('c0000000-0000-0000-0000-000000000014', (SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-HCMC-022'), 'da_len_xe'),
 -- Vận đơn 24: DN-SG (C15)
-('c0000000-0000-0000-0000-000000000015', (SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-DN-HCMC-024'), 'da_giao_den_kho');
+('c0000000-0000-0000-0000-000000000015', (SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-DN-HCMC-024'), 'da_giao_den_kho'),
+-- Vận đơn 5: SG-HN (C2 trực tiếp)
+('c0000000-0000-0000-0000-000000000002', (SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HCMC-HN-005'), 'da_len_xe'),
+-- Vận đơn 16: Lấy hàng (C3) -> Giao Hà Nội (C17) (Đơn hàng nội tỉnh đi qua 1 kho)
+('c0000000-0000-0000-0000-000000000003', (SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-HN-016'), 'da_giao_den_kho'),
+('c0000000-0000-0000-0000-000000000017', (SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-HN-016'), 'da_giao_den_khach');
 
 -- ==========================================
 -- 11. CHÈN BẢNG SỰ KIỆN THEO DÕI (su_kien_theo_doi)
@@ -275,20 +282,27 @@ INSERT INTO chi_tiet_chang (ma_chang, ma_van_don, trang_thai_quet_ma) VALUES
 INSERT INTO su_kien_theo_doi (ma_van_don, trang_thai, vi_do, kinh_do, mo_ta_vi_tri, thoi_gian_su_kien, ghi_chu) VALUES
 ((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-HCMC-001'), 'da_tiep_nhan', 21.01234, 105.81234, '123 Đường Láng, Đống Đa, Hà Nội', CURRENT_TIMESTAMP - INTERVAL '2 days 4 hours', 'Nhận gói hàng từ bưu tá thu gom.'),
 ((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-HCMC-001'), 'dang_trung_chuyen', 21.0012, 105.8432, 'Kho Tổng Miền Bắc (Hà Nội)', CURRENT_TIMESTAMP - INTERVAL '2 days 2 hours', 'Hàng nhập kho bưu cục Hà Nội.'),
-((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-HCMC-001'), 'dang_trung_chuyen', 16.0654, 108.2109, 'Kho Trung Chuyển Miền Trung (Đà Nẵng)', CURRENT_TIMESTAMP - INTERVAL '1 day', 'Hàng nhập kho trung chuyển Đà Nẵng.'),
-((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-HCMC-001'), 'dang_trung_chuyen', 16.0654, 108.2109, 'Kho Trung Chuyển Miền Trung', CURRENT_TIMESTAMP - INTERVAL '10 hours', 'Xuất kho Đà Nẵng, chất lên xe trung chuyển đi Sài Gòn.');
+((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-HCMC-001'), 'dang_trung_chuyen', 21.0012, 105.8432, 'Kho Tổng Miền Bắc', CURRENT_TIMESTAMP - INTERVAL '10 hours', 'Xuất kho Hà Nội, chất lên xe container chuyên chở đi Sài Gòn.');
 
 -- Timeline Vận đơn 3 (Giao hoàn thành)
 INSERT INTO su_kien_theo_doi (ma_van_don, trang_thai, vi_do, kinh_do, mo_ta_vi_tri, thoi_gian_su_kien, ghi_chu) VALUES
-((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-DN-003'), 'da_tiep_nhan', 21.0012, 105.8432, 'Kho Tổng Miền Bắc', CURRENT_TIMESTAMP - INTERVAL '5 days', 'Hàng đã được đóng gói và ký gửi.'),
-((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-DN-003'), 'dang_trung_chuyen', 16.0654, 108.2109, 'Kho Trung Chuyển Miền Trung', CURRENT_TIMESTAMP - INTERVAL '4 days', 'Hàng đã trung chuyển tới Đà Nẵng.'),
-((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-DN-003'), 'dang_giao', 16.0678, 108.2234, 'Bưu cục giao hàng Đà Nẵng', CURRENT_TIMESTAMP - INTERVAL '1 day 5 hours', 'Tài xế Vũ Quốc Việt đang đi giao.'),
+((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-DN-003'), 'da_tiep_nhan', 21.01234, 105.81234, '123 Đường Láng, Đống Đa, Hà Nội', CURRENT_TIMESTAMP - INTERVAL '5 days 4 hours', 'Nhận gói hàng từ bưu tá thu gom.'),
+((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-DN-003'), 'dang_trung_chuyen', 21.0012, 105.8432, 'Kho Tổng Miền Bắc (Hà Nội)', CURRENT_TIMESTAMP - INTERVAL '5 days 2 hours', 'Hàng nhập kho bưu cục Hà Nội.'),
+((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-DN-003'), 'dang_trung_chuyen', 16.0654, 108.2109, 'Kho Trung Chuyển Miền Trung (Đà Nẵng)', CURRENT_TIMESTAMP - INTERVAL '4 days', 'Hàng đã trung chuyển tới Đà Nẵng.'),
+((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-DN-003'), 'dang_giao', 16.0654, 108.2109, 'Kho Trung Chuyển Miền Trung', CURRENT_TIMESTAMP - INTERVAL '1 day 5 hours', 'Tài xế Vũ Quốc Việt nhận hàng đi giao.'),
 ((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-DN-003'), 'da_giao', 16.0678, 108.2234, '100 Nguyễn Văn Linh, Đà Nẵng', CURRENT_TIMESTAMP - INTERVAL '1 day 2 hours', 'Người nhận ký xác nhận giao hàng thành công.');
 
 -- Timeline Vận đơn 22 (Hỏa tốc đi nhanh)
 INSERT INTO su_kien_theo_doi (ma_van_don, trang_thai, vi_do, kinh_do, mo_ta_vi_tri, thoi_gian_su_kien, ghi_chu) VALUES
 ((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-HCMC-022'), 'da_tiep_nhan', 21.0300, 105.8400, 'Địa chỉ người gửi: 9 Điện Biên Phủ, Hà Nội', CURRENT_TIMESTAMP - INTERVAL '10 hours', 'Nhận tài liệu hỏa tốc.'),
 ((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-HCMC-022'), 'dang_trung_chuyen', 21.0012, 105.8432, 'Kho Tổng Miền Bắc', CURRENT_TIMESTAMP - INTERVAL '8 hours', 'Đã chất lên xe container chuyên chở hỏa tốc đi Sài Gòn.');
+
+-- Timeline Vận đơn 16 (Giao hoàn thành nội tỉnh)
+INSERT INTO su_kien_theo_doi (ma_van_don, trang_thai, vi_do, kinh_do, mo_ta_vi_tri, thoi_gian_su_kien, ghi_chu) VALUES
+((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-HN-016'), 'da_tiep_nhan', 21.01234, 105.81234, '123 Đường Láng, Đống Đa, Hà Nội', CURRENT_TIMESTAMP - INTERVAL '2 days 4 hours', 'Nhận gói hàng từ bưu tá thu gom.'),
+((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-HN-016'), 'dang_trung_chuyen', 21.0012, 105.8432, 'Kho Tổng Miền Bắc (Hà Nội)', CURRENT_TIMESTAMP - INTERVAL '2 days 2 hours', 'Hàng nhập kho bưu cục Hà Nội.'),
+((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-HN-016'), 'dang_giao', 21.0012, 105.8432, 'Kho Tổng Miền Bắc', CURRENT_TIMESTAMP - INTERVAL '1 day 4 hours', 'Tài xế Ngô Văn Tài nhận hàng đi giao.'),
+((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-HN-016'), 'da_giao', 21.0300, 105.8400, '9 Điện Biên Phủ, Ba Đình, Hà Nội', CURRENT_TIMESTAMP - INTERVAL '1 day 2 hours', 'Người nhận ký xác nhận giao hàng thành công.');
 
 -- ==========================================
 -- 12. CHÈN BẢNG SỰ CỐ (su_co)
@@ -298,11 +312,11 @@ INSERT INTO su_kien_theo_doi (ma_van_don, trang_thai, vi_do, kinh_do, mo_ta_vi_t
 -- ==========================================
 INSERT INTO su_co (ma_van_don, ma_chang, loai_su_co, mo_ta, muc_do, trang_thai, thoi_gian_bao_cao, thoi_gian_xu_ly) VALUES
 -- Sự cố 1: giao_cham, trung_binh, da_xu_ly
-((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-HCMC-001'), 'c0000000-0000-0000-0000-000000000001', 'giao_cham', 'Ùn tắc nghiêm trọng tại Đèo Hải Vân làm chậm chuyến xe 2 giờ.', 'trung_binh', 'da_xu_ly', CURRENT_TIMESTAMP - INTERVAL '1 day 12 hours', CURRENT_TIMESTAMP - INTERVAL '1 day 10 hours'),
+((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-HCMC-001'), 'c0000000-0000-0000-0000-000000000014', 'giao_cham', 'Ùn tắc nghiêm trọng tại Đèo Hải Vân làm chậm chuyến xe 2 giờ.', 'trung_binh', 'da_xu_ly', CURRENT_TIMESTAMP - INTERVAL '1 day 12 hours', CURRENT_TIMESTAMP - INTERVAL '1 day 10 hours'),
 -- Sự cố 2: hong_hoc, thap, dang_xu_ly
 ((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HN-DN-004'), 'c0000000-0000-0000-0000-000000000001', 'hong_hoc', 'Hộp các-tông bên ngoài bị ẩm nước nhẹ do mưa dông dọc đường, hàng bên trong khô ráo.', 'thap', 'dang_xu_ly', CURRENT_TIMESTAMP - INTERVAL '15 hours', NULL),
 -- Sự cố 3: that_lac, cao, dang_xu_ly
-((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HCMC-HN-005'), 'c0000000-0000-0000-0000-000000000006', 'that_lac', 'Kiểm đếm container 51R-012.34 tại kho HN phát hiện thiếu mã đơn hàng này.', 'cao', 'dang_xu_ly', CURRENT_TIMESTAMP - INTERVAL '4 days', NULL),
+((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-HCMC-HN-005'), 'c0000000-0000-0000-0000-000000000002', 'that_lac', 'Kiểm đếm xe tải 51D-987.65 tại kho HN phát hiện thiếu mã đơn hàng này.', 'cao', 'dang_xu_ly', CURRENT_TIMESTAMP - INTERVAL '4 days', NULL),
 -- Sự cố 4: giao_cham, thap, da_xu_ly
 ((SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-DN-Vinh-018'), 'c0000000-0000-0000-0000-000000000010', 'giao_cham', 'Xe tải 43C-666.66 bị nổ lốp tại Quảng Bình, chờ cứu hộ 1.5 giờ.', 'thap', 'da_xu_ly', CURRENT_TIMESTAMP - INTERVAL '10 hours', CURRENT_TIMESTAMP - INTERVAL '8 hours'),
 -- Sự cố 5: khac, cao, dang_xu_ly (Sự cố tại Kho không thuộc Chặng nào - ma_chang = NULL)

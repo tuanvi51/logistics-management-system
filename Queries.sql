@@ -16,7 +16,7 @@ SELECT
     s.ghi_chu
 FROM van_don v
 JOIN su_kien_theo_doi s ON v.ma_van_don = s.ma_van_don
-WHERE v.ma_theo_doi = 'VĐ-HN-HCMC-001'
+WHERE v.ma_theo_doi = 'VĐ-HN-DN-003'
 ORDER BY s.thoi_gian_su_kien ASC;
 
 
@@ -54,7 +54,7 @@ SELECT
     thoi_gian_khoi_hanh,
     thoi_gian_den
 FROM v_hanh_trinh_chi_tiet
-WHERE ma_theo_doi = 'VĐ-HN-HCMC-001'
+WHERE ma_theo_doi = 'VĐ-HN-DN-003'
 ORDER BY thoi_gian_khoi_hanh ASC;
 
 
@@ -233,7 +233,7 @@ ORDER BY s.thoi_gian_su_kien DESC;
 -- 1. Đánh giá hiệu năng truy vết hành trình đơn hàng (Query 3)
 -- (Phép toán JOIN qua bảng trung gian chi_tiet_chang nhiều dòng sẽ được tối ưu nhờ Indexes)
 EXPLAIN ANALYZE
-SELECT * FROM v_hanh_trinh_chi_tiet WHERE ma_theo_doi = 'VĐ-HN-HCMC-001';
+SELECT * FROM v_hanh_trinh_chi_tiet WHERE ma_theo_doi = 'VĐ-HN-DN-003';
 
 -- 2. Đánh giá hiệu năng báo cáo sự cố (Query 5)
 EXPLAIN ANALYZE

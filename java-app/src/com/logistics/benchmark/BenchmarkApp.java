@@ -68,18 +68,18 @@ public class BenchmarkApp {
                 "SELECT v.ma_theo_doi, s.thoi_gian_su_kien, s.trang_thai as trang_thai_timeline, s.mo_ta_vi_tri, s.ghi_chu " +
                 "FROM van_don v " +
                 "JOIN su_kien_theo_doi s ON v.ma_van_don = s.ma_van_don " +
-                "WHERE v.ma_theo_doi = 'VĐ-HN-HCMC-001' " +
+                "WHERE v.ma_theo_doi = 'VĐ-HN-DN-003' " +
                 "ORDER BY s.thoi_gian_su_kien ASC;");
         
         queries.put("Query 2: Đối soát công nợ khách hàng (Sử dụng VIEW v_bao_cao_doanh_thu_khach_hang)",
                 "SELECT ho_ten, ten_cong_ty, loai_khach_hang, tong_so_hoa_don, tong_doanh_thu_da_thue, so_hoa_don_da_tra, so_hoa_don_chua_tra " +
                 "FROM v_bao_cao_doanh_thu_khach_hang " +
                 "ORDER BY tong_doanh_thu_da_thue DESC;");
-
+ 
         queries.put("Query 3: Truy vết hành trình các chặng (Sử dụng VIEW v_hanh_trinh_chi_tiet)",
                 "SELECT ma_theo_doi, loai_chang, trang_thai_chuyen_xe, diem_xuat_phat, diem_den, xe_van_chuyen, ten_tai_xe " +
                 "FROM v_hanh_trinh_chi_tiet " +
-                "WHERE ma_theo_doi = 'VĐ-HN-HCMC-001' " +
+                "WHERE ma_theo_doi = 'VĐ-HN-DN-003' " +
                 "ORDER BY thoi_gian_khoi_hanh ASC;");
 
         queries.put("Query 4: Thống kê hiệu suất Tài xế & Xe",
