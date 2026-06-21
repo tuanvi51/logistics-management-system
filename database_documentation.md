@@ -51,7 +51,7 @@ Lưu trữ thông tin định danh và địa chỉ liên hệ của người g�
 ### 2. Bảng `loai_dich_vu` (Loại dịch vụ)
 Định nghĩa các gói cước vận chuyển và thời gian cam kết.
 
-*   `ma_loai_dich_vu` (UUID, Primary Key): Khóa chính tự động sinh.
+*   `ma_loai_dich_vu` (INT, Primary Key): Khóa chính số nguyên tự tăng.
 *   `ten_loai` (VARCHAR(50), NOT NULL): Tên gói cước (ví dụ: Hỏa Tốc, Nhanh, Tiết Kiệm).
 *   `mo_ta` (TEXT): Mô tả chi tiết dịch vụ.
 *   `gia_co_ban` (NUMERIC(10,2), NOT NULL): Cước phí cơ bản.
@@ -115,7 +115,7 @@ Thực thể cốt lõi chứa thông tin bưu gửi và các thông số vật 
 *   `ma_khach_hang` (UUID, Foreign Key, NOT NULL): Mã khách hàng gửi đơn.
 *   `dia_chi_gui` (VARCHAR(500), NOT NULL): Địa chỉ chi tiết nơi gửi hàng.
 *   `dia_chi_nhan` (VARCHAR(500), NOT NULL): Địa chỉ chi tiết nơi nhận hàng.
-*   `ma_loai_dich_vu` (UUID, Foreign Key, NOT NULL): Gói dịch vụ áp dụng.
+*   `ma_loai_dich_vu` (INT, Foreign Key, NOT NULL): Gói dịch vụ áp dụng.
 *   `trang_thai` (ENUM, NOT NULL): Trạng thái đơn (`cho_xu_ly`, `dang_van_chuyen`, `da_giao`, `that_lac`, `hoan_hang`).
 *   `trong_luong_kg` (NUMERIC(10,2), NOT NULL): Trọng lượng quy đổi (kg).
 *   `chieu_dai_cm` (REAL): Chiều dài hộp hàng.
@@ -225,10 +225,14 @@ Quản lý dòng tiền, thuế và trạng thái công nợ đối soát của 
 
 Nhằm đáp ứng yêu cầu nâng cao về tự động hóa nghiệp vụ và tối ưu hóa hiệu năng, hệ thống tích hợp thêm các cấu trúc hàm thủ tục, trigger, view và chỉ mục index dưới đây:
 
-### 1. Hàm thủ tục lưu trữ (Stored Functions)
+### 1. Hàm & Thủ tục lưu trữ (Stored Functions & Procedures)
 *   `fn_tinh_cuoc_van_chuyen(ma_loai_dich_vu, trong_luong_kg, chieu_dai_cm, chieu_rong_cm, chieu_cao_cm, so_kien)`: 
     *   *Mục đích:* Tự động tính cước dựa trên biểu giá cơ bản, trọng lượng tính cước (sử dụng trọng lượng thực tế hoặc quy đổi thể tích theo công thức chuẩn logistics `(dài * rộng * cao) / 5000` tùy theo giá trị nào lớn hơn) và phụ phí kiện hàng bổ sung (5,000đ cho mỗi kiện từ kiện thứ 2 trở đi).
     *   *Kết quả đầu ra:* Gồm tiền cước trước thuế, tiền thuế VAT (10%), và tổng cộng tiền phải trả đã bao gồm thuế.
+*   `sp_cap_nhat_vi_tri_xe(ma_phuong_tien, vi_do, kinh_do, mo_ta_vi_tri)`:
+    *   *Mục đích:* Cập nhật tọa độ GPS mới nhất của xe, đồng thời tự động thêm các sự kiện timeline `dang_trung_chuyen` cho toàn bộ vận đơn trên chặng xe đang di chuyển.
+*   `sp_cap_nhat_hoa_don_qua_han()`:
+    *   *Mục đích:* Quét và tự động cập nhật trạng thái `'qua_han'` cho toàn bộ các hóa đơn chưa thanh toán đã quá thời hạn trả tiền (`han_thanh_toan < CURRENT_DATE`).
 
 ### 2. Trình kích hoạt tự động (Triggers)
 *   `t_tu_dong_tao_hoa_don` (Kích hoạt `AFTER INSERT` trên bảng `van_don`):
@@ -237,6 +241,10 @@ Nhằm đáp ứng yêu cầu nâng cao về tự động hóa nghiệp vụ và
     *   *Mục đích:* Khi trạng thái đơn hàng chuyển sang `'da_giao'`, trigger tự động điền `ngay_giao_thuc_te = CURRENT_TIMESTAMP`. Nếu chuyển về trạng thái khác, ngày giao thực tế tự reset về `NULL`.
 *   `t_tu_dong_ghi_su_kien` (Kích hoạt `AFTER INSERT OR UPDATE` trên bảng `van_don`):
     *   *Mục đích:* Đồng bộ trạng thái đơn hàng với bảng dòng lịch sử hành trình. Khi trạng thái đơn hàng đổi sang `'cho_xu_ly'`, `'dang_van_chuyen'`, `'da_giao'`, `'that_lac'` hoặc `'hoan_hang'`, trigger tự động chèn bản ghi tương ứng vào bảng `su_kien_theo_doi`.
+*   `t_cap_nhat_hoa_don_khi_sua_van_don` (Kích hoạt `AFTER UPDATE` trên bảng `van_don`):
+    *   *Mục đích:* Đồng bộ tài chính khi thông số vật lý của kiện hàng hoặc gói cước thay đổi. Trigger tự động tính lại cước phí và cập nhật thông tin số tiền tương ứng trên bảng `hoa_don`.
+*   `t_kiem_tra_tai_trong_xe` (Kích hoạt `BEFORE INSERT OR UPDATE` trên bảng `chi_tiet_chang`):
+    *   *Mục đích:* Đảm bảo an toàn vận hành, ngăn chặn sai sót xếp quá tải trọng lên xe chạy chặng. Nếu tổng trọng lượng các vận đơn xếp lên chặng vượt quá `tai_trong_kg` của phương tiện tương ứng, trigger sẽ từ chối lưu và ném ra lỗi.
 
 ### 3. Khung nhìn (Views)
 *   `v_hanh_trinh_chi_tiet`:

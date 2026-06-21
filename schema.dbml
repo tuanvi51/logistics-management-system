@@ -112,7 +112,7 @@ Table khach_hang {
 }
 
 Table loai_dich_vu {
-  ma_loai_dich_vu uuid [pk, default: `uuid_generate_v7()`]
+  ma_loai_dich_vu int [pk, increment]
   ten_loai varchar(50) [not null]
   mo_ta text
   gia_co_ban numeric(10,2) [not null]
@@ -164,7 +164,7 @@ Table van_don {
   ma_khach_hang uuid [not null]
   dia_chi_gui varchar(500) [not null]
   dia_chi_nhan varchar(500) [not null]
-  ma_loai_dich_vu uuid [not null]
+  ma_loai_dich_vu int [not null]
   trang_thai dm_trang_thai_van_don [not null]
   trong_luong_kg numeric(10,2) [not null]
   chieu_dai_cm real

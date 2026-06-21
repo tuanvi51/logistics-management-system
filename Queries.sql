@@ -251,6 +251,113 @@ WHERE v.ma_theo_doi = 'VĐ-HN-HCMC-001'
 ORDER BY s.thoi_gian_su_kien DESC;
 
 
+-- ------------------------------------------------------------------------------
+-- KỊCH BẢN 4: Kiểm thử Trigger t_cap_nhat_hoa_don_khi_sua_van_don
+-- Mục tiêu: Xác thực tính năng tự động tính toán lại cước phí khi cập nhật vận đơn.
+--           Khi sửa đổi trọng lượng từ 2.0kg lên 10.0kg, Trigger tự động chạy tính lại tiền
+--           và ghi đè hóa đơn tài chính liên quan.
+-- ------------------------------------------------------------------------------
+-- Sửa đổi trọng lượng từ 2.0kg lên 10.0kg cho đơn hàng kiểm thử 2
+UPDATE van_don
+SET trong_luong_kg = 10.00
+WHERE ma_theo_doi = 'VĐ-TEST-TRIGGER-002';
+
+-- => KIỂM TRA 4.1: Kiểm tra số tiền hóa đơn tự động cập nhật tăng lên tương ứng
+SELECT v.ma_theo_doi, v.trong_luong_kg, h.tong_truoc_thue, h.thue, h.tong_tien
+FROM hoa_don h
+JOIN van_don v ON h.ma_van_don = v.ma_van_don
+WHERE v.ma_theo_doi = 'VĐ-TEST-TRIGGER-002';
+
+
+-- ------------------------------------------------------------------------------
+-- KỊCH BẢN 5: Kiểm thử Trigger t_kiem_tra_tai_trong_xe (Ngăn xếp quá tải trọng xe)
+-- Mục tiêu: Xác thực khả năng chặn hành động xếp hàng vượt quá tải trọng của phương tiện chặng.
+--           Tạo 1 chặng vận chuyển chạy xe máy (tải trọng tối đa 150kg) và 1 đơn hàng nặng 1000kg.
+--           Thử xếp đơn hàng này lên chặng; hệ thống phải tự động báo lỗi và hủy giao dịch.
+-- ------------------------------------------------------------------------------
+-- 5a. Tạo chặng xe máy (tải trọng 150kg)
+INSERT INTO chang_van_chuyen (ma_chang, loai_chang, ma_kho_xuat_phat, ma_kho_dich, ma_phuong_tien, ma_tai_xe, trang_thai)
+VALUES (
+    'a0000000-0000-0000-0000-000000000001'::uuid,
+    'giao_hang',
+    (SELECT ma_kho FROM kho LIMIT 1),
+    NULL,
+    (SELECT ma_phuong_tien FROM phuong_tien WHERE bien_so = '43A-555.55'), -- Xe máy 150kg
+    (SELECT ma_tai_xe FROM tai_xe WHERE trang_thai = 'san_sang' AND bang_lai LIKE '%A1%' LIMIT 1),
+    'chua_bat_dau'
+);
+
+-- 5b. Tạo vận đơn nặng 1000kg
+INSERT INTO van_don (ma_van_don, ma_theo_doi, ma_khach_hang, dia_chi_gui, dia_chi_nhan, ma_loai_dich_vu, trang_thai, trong_luong_kg, sdt_nguoi_nhan, so_kien)
+VALUES (
+    'b0000000-0000-0000-0000-000000000001'::uuid,
+    'VĐ-TEST-OVERLOAD-001',
+    (SELECT ma_khach_hang FROM khach_hang LIMIT 1),
+    '123 Đường Láng, Hà Nội',
+    '789 Nguyễn Huệ, TP. HCM',
+    (SELECT ma_loai_dich_vu FROM loai_dich_vu WHERE ten_loai = 'Chuyển Phát Nhanh'),
+    'cho_xu_ly',
+    1000.00, -- Nặng 1000kg > 150kg tải trọng xe máy
+    '0900000003',
+    1
+);
+
+-- 5c. Thực hiện bốc xếp thử và bắt ngoại lệ quá tải trọng (đặt trong khối giao dịch để rollback)
+BEGIN;
+INSERT INTO chi_tiet_chang (ma_chang, ma_van_don, trang_thai_quet_ma)
+VALUES (
+    'a0000000-0000-0000-0000-000000000001'::uuid,
+    'b0000000-0000-0000-0000-000000000001'::uuid,
+    'da_len_xe'
+);
+ROLLBACK;
+
+-- 5d. Dọn dẹp dữ liệu Kịch bản 5
+DELETE FROM hoa_don WHERE ma_van_don = 'b0000000-0000-0000-0000-000000000001'::uuid;
+DELETE FROM van_don WHERE ma_van_don = 'b0000000-0000-0000-0000-000000000001'::uuid;
+DELETE FROM chang_van_chuyen WHERE ma_chang = 'a0000000-0000-0000-0000-000000000001'::uuid;
+
+
+-- ------------------------------------------------------------------------------
+-- KỊCH BẢN 6: Kiểm thử Stored Procedure sp_cap_nhat_hoa_don_qua_han
+-- Mục tiêu: Xác thực khả năng tự động quét và cập nhật trạng thái hóa đơn chưa thanh toán đã quá hạn.
+--           Tạo 1 hóa đơn giả lập có ngày hạn quá khứ (CURRENT_DATE - 5). Chạy thủ tục và xác thực.
+-- ------------------------------------------------------------------------------
+-- 6a. Tạo vận đơn mới
+INSERT INTO van_don (ma_van_don, ma_theo_doi, ma_khach_hang, dia_chi_gui, dia_chi_nhan, ma_loai_dich_vu, trang_thai, trong_luong_kg, sdt_nguoi_nhan, so_kien)
+VALUES (
+    'b0000000-0000-0000-0000-000000000002'::uuid,
+    'VĐ-TEST-OVERDUE-001',
+    (SELECT ma_khach_hang FROM khach_hang LIMIT 1),
+    '123 Đường Láng, Hà Nội',
+    '789 Nguyễn Huệ, TP. HCM',
+    (SELECT ma_loai_dich_vu FROM loai_dich_vu WHERE ten_loai = 'Chuyển Phát Nhanh'),
+    'cho_xu_ly',
+    1.50,
+    '0900000004',
+    1
+);
+
+-- 6b. Ép hóa đơn liên đới (được sinh tự động từ trigger) thành quá hạn trong quá khứ
+UPDATE hoa_don
+SET han_thanh_toan = CURRENT_DATE - 5,
+    trang_thai = 'chua_thanh_toan'
+WHERE ma_van_don = 'b0000000-0000-0000-0000-000000000002'::uuid;
+
+-- 6c. Gọi thủ tục cập nhật hóa đơn quá hạn
+CALL sp_cap_nhat_hoa_don_qua_han();
+
+-- => KIỂM TRA 6.1: Xác thực trạng thái hóa đơn đã chuyển sang 'qua_han'
+SELECT v.ma_theo_doi, h.han_thanh_toan, h.trang_thai
+FROM hoa_don h
+JOIN van_don v ON h.ma_van_don = v.ma_van_don
+WHERE v.ma_theo_doi = 'VĐ-TEST-OVERDUE-001';
+
+-- 6d. Dọn dẹp dữ liệu Kịch bản 6
+DELETE FROM hoa_don WHERE ma_van_don = 'b0000000-0000-0000-0000-000000000002'::uuid;
+DELETE FROM van_don WHERE ma_van_don = 'b0000000-0000-0000-0000-000000000002'::uuid;
+
+
 -- ==============================================================================
 -- ĐÁNH GIÁ HIỆU NĂNG TRUY VẤN VỚI CHỈ MỤC INDEX (PERFORMANCE EVALUATION)
 -- ==============================================================================
@@ -275,3 +382,50 @@ FROM su_co s
 JOIN van_don v ON s.ma_van_don = v.ma_van_don
 JOIN khach_hang kh ON v.ma_khach_hang = kh.ma_khach_hang
 WHERE s.muc_do = 'cao';
+
+-- ==============================================================================
+-- 1. BẢNG DANH MỤC & ĐỐI TƯỢNG CỐT LÕI (CORE TABLES)
+-- ==============================================================================
+
+-- Xem danh sách Khách hàng (Họ tên, email, loại cá nhân/doanh nghiệp, địa chỉ)
+SELECT * FROM khach_hang LIMIT 10;
+
+-- Xem các Gói dịch vụ vận chuyển (Cước cơ bản, thời gian cam kết tối thiểu/tối đa)
+SELECT * FROM loai_dich_vu;
+
+-- Xem danh sách Kho bãi/Bưu cục (Địa chỉ kho, loại kho tổng/trung chuyển/địa phương)
+SELECT * FROM kho LIMIT 10;
+
+-- Xem danh sách Phương tiện (Loại xe tải/xe máy/container, tải trọng, biển số)
+SELECT * FROM phuong_tien LIMIT 10;
+
+-- Xem hồ sơ Tài xế (Họ tên, bằng lái, thông tin xe được bàn giao mặc định)
+SELECT * FROM tai_xe LIMIT 10;
+
+
+-- ==============================================================================
+-- 2. BẢNG NGHIỆP VỤ ĐƠN HÀNG & TÀI CHÍNH
+-- ==============================================================================
+
+-- Xem thông tin Vận đơn (Mã tracking, trọng lượng, kích thước, địa chỉ giao nhận)
+SELECT * FROM van_don LIMIT 10;
+
+-- Xem Hóa đơn cước phí của các vận đơn (Tổng tiền trước thuế, thuế VAT 10%, tổng thanh toán)
+SELECT * FROM hoa_don LIMIT 10;
+
+
+-- ==============================================================================
+-- 3. BẢNG VẬN HÀNH & THEO DÕI HÀNH TRÌNH
+-- ==============================================================================
+
+-- Xem các Chặng vận chuyển (Chuyến xe thực tế, loại chặng, kho đi/đến, xe và tài xế chạy chặng)
+SELECT * FROM chang_van_chuyen LIMIT 10;
+
+-- Xem Chi tiết chặng - bảng trung gian liên kết Vận đơn nào đang nằm trên Chặng xe nào
+SELECT * FROM chi_tiet_chang LIMIT 10;
+
+-- Xem dòng lịch sử Sự kiện timeline đơn hàng (Các mốc quét mã GPS của bưu gửi)
+SELECT * FROM su_kien_theo_doi LIMIT 10;
+
+-- Xem danh sách Sự cố phát sinh (Loại trễ xe/hỏng hàng, xảy ra ở chặng nào, mức độ nghiêm trọng)
+SELECT * FROM su_co LIMIT 10;

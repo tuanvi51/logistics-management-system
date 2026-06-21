@@ -29,6 +29,9 @@ DROP TABLE IF EXISTS hoa_don CASCADE;
 DROP TABLE IF EXISTS su_co CASCADE;
 DROP TABLE IF EXISTS su_kien_theo_doi CASCADE;
 DROP PROCEDURE IF EXISTS sp_cap_nhat_vi_tri_xe CASCADE;
+DROP PROCEDURE IF EXISTS sp_cap_nhat_hoa_don_qua_han CASCADE;
+DROP FUNCTION IF EXISTS trg_cap_nhat_hoa_don_khi_sua_van_don CASCADE;
+DROP FUNCTION IF EXISTS trg_kiem_tra_tai_trong_xe CASCADE;
 DROP TABLE IF EXISTS chang_van_chuyen CASCADE;
 DROP TABLE IF EXISTS van_don CASCADE;
 DROP TABLE IF EXISTS kho CASCADE;
@@ -95,7 +98,7 @@ CREATE TABLE khach_hang (
 );
 
 CREATE TABLE loai_dich_vu (
-    ma_loai_dich_vu UUID PRIMARY KEY DEFAULT uuid_generate_v7(),
+    ma_loai_dich_vu INT PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
     ten_loai VARCHAR(50) NOT NULL,
     mo_ta TEXT,
     gia_co_ban NUMERIC(10,2) NOT NULL,
@@ -147,7 +150,7 @@ CREATE TABLE van_don (
     ma_khach_hang UUID NOT NULL REFERENCES khach_hang(ma_khach_hang),
     dia_chi_gui VARCHAR(500) NOT NULL,
     dia_chi_nhan VARCHAR(500) NOT NULL,
-    ma_loai_dich_vu UUID NOT NULL REFERENCES loai_dich_vu(ma_loai_dich_vu),
+    ma_loai_dich_vu INT NOT NULL REFERENCES loai_dich_vu(ma_loai_dich_vu),
     trang_thai dm_trang_thai_van_don NOT NULL,
     trong_luong_kg NUMERIC(10,2) NOT NULL CHECK (trong_luong_kg > 0),
     chieu_dai_cm REAL CHECK (chieu_dai_cm > 0),
@@ -245,7 +248,7 @@ CREATE TABLE hoa_don (
 -- Tham số đầu ra: r_tong_truoc_thue, r_thue, r_tong_tien.
 -- ------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION fn_tinh_cuoc_van_chuyen(
-    p_ma_loai_dich_vu UUID,
+    p_ma_loai_dich_vu INT,
     p_trong_luong_kg NUMERIC,
     p_chieu_dai_cm REAL,
     p_chieu_rong_cm REAL,
@@ -327,6 +330,20 @@ BEGIN
     JOIN chi_tiet_chang ct ON c.ma_chang = ct.ma_chang
     WHERE c.ma_phuong_tien = p_ma_phuong_tien 
       AND c.trang_thai = 'dang_di_chuyen';
+END;
+$$ LANGUAGE plpgsql;
+
+-- ------------------------------------------------------------------------------
+-- THỦ TỤC LƯU TRỮ (STORED PROCEDURE): sp_cap_nhat_hoa_don_qua_han
+-- Ý nghĩa nghiệp vụ: Đối soát công nợ. Cập nhật các hóa đơn chưa thanh toán đã quá hạn.
+-- ------------------------------------------------------------------------------
+CREATE OR REPLACE PROCEDURE sp_cap_nhat_hoa_don_qua_han()
+AS $$
+BEGIN
+    UPDATE hoa_don
+    SET trang_thai = 'qua_han'::dm_trang_thai_hoa_don
+    WHERE trang_thai = 'chua_thanh_toan'::dm_trang_thai_hoa_don
+      AND han_thanh_toan < CURRENT_DATE;
 END;
 $$ LANGUAGE plpgsql;
 
@@ -442,6 +459,101 @@ CREATE TRIGGER t_tu_dong_ghi_su_kien
 AFTER INSERT OR UPDATE OF trang_thai ON van_don
 FOR EACH ROW
 EXECUTE FUNCTION trg_tu_dong_ghi_su_kien();
+
+
+-- ------------------------------------------------------------------------------
+-- TRIGGER 4: t_cap_nhat_hoa_don_khi_sua_van_don (AFTER UPDATE ON van_don)
+-- Ý nghĩa nghiệp vụ: Đảm bảo tính nhất quán tài chính. Khi các thuộc tính vật lý
+--                   hoặc gói cước của vận đơn thay đổi, tính toán lại và cập nhật hóa đơn.
+-- ------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION trg_cap_nhat_hoa_don_khi_sua_van_don()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_tong_truoc_thue NUMERIC(12,2);
+    v_thue NUMERIC(12,2);
+    v_tong_tien NUMERIC(12,2);
+BEGIN
+    -- Chỉ kích hoạt tính lại tiền khi có thay đổi thực sự liên quan đến cước phí
+    IF (OLD.trong_luong_kg IS DISTINCT FROM NEW.trong_luong_kg) OR
+       (OLD.chieu_dai_cm IS DISTINCT FROM NEW.chieu_dai_cm) OR
+       (OLD.chieu_rong_cm IS DISTINCT FROM NEW.chieu_rong_cm) OR
+       (OLD.chieu_cao_cm IS DISTINCT FROM NEW.chieu_cao_cm) OR
+       (OLD.so_kien IS DISTINCT FROM NEW.so_kien) OR
+       (OLD.ma_loai_dich_vu IS DISTINCT FROM NEW.ma_loai_dich_vu) THEN
+       
+        SELECT r_tong_truoc_thue, r_thue, r_tong_tien
+        INTO v_tong_truoc_thue, v_thue, v_tong_tien
+        FROM fn_tinh_cuoc_van_chuyen(NEW.ma_loai_dich_vu, NEW.trong_luong_kg, NEW.chieu_dai_cm, NEW.chieu_rong_cm, NEW.chieu_cao_cm, NEW.so_kien);
+
+        UPDATE hoa_don
+        SET tong_truoc_thue = v_tong_truoc_thue,
+            thue = v_thue,
+            tong_tien = v_tong_tien
+        WHERE ma_van_don = NEW.ma_van_don;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER t_cap_nhat_hoa_don_khi_sua_van_don
+AFTER UPDATE ON van_don
+FOR EACH ROW
+EXECUTE FUNCTION trg_cap_nhat_hoa_don_khi_sua_van_don();
+
+
+-- ------------------------------------------------------------------------------
+-- TRIGGER 5: t_kiem_tra_tai_trong_xe (BEFORE INSERT OR UPDATE ON chi_tiet_chang)
+-- Ý nghĩa nghiệp vụ: Đảm bảo an toàn vận hành. Ngăn xếp hàng quá tải trọng phương tiện.
+-- ------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION trg_kiem_tra_tai_trong_xe()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_tai_trong_xe NUMERIC(10,2);
+    v_tong_trong_luong_hien_tai NUMERIC(10,2);
+    v_trong_luong_don_moi NUMERIC(10,2);
+    v_ma_phuong_tien UUID;
+BEGIN
+    -- Tìm phương tiện chạy chặng này
+    SELECT ma_phuong_tien INTO v_ma_phuong_tien
+    FROM chang_van_chuyen
+    WHERE ma_chang = NEW.ma_chang;
+
+    -- Nếu chặng chưa gán phương tiện, bỏ qua kiểm tra tải trọng
+    IF v_ma_phuong_tien IS NULL THEN
+        RETURN NEW;
+    END IF;
+
+    -- Lấy tải trọng tối đa của xe
+    SELECT tai_trong_kg INTO v_tai_trong_xe
+    FROM phuong_tien
+    WHERE ma_phuong_tien = v_ma_phuong_tien;
+
+    -- Tính tổng trọng lượng hiện tại trên xe (loại trừ đơn hiện tại nếu là hành động cập nhật)
+    SELECT COALESCE(SUM(v.trong_luong_kg), 0) INTO v_tong_trong_luong_hien_tai
+    FROM chi_tiet_chang ct
+    JOIN van_don v ON ct.ma_van_don = v.ma_van_don
+    WHERE ct.ma_chang = NEW.ma_chang
+      AND ct.ma_van_don != NEW.ma_van_don;
+
+    -- Lấy trọng lượng đơn hàng mới xếp lên xe
+    SELECT trong_luong_kg INTO v_trong_luong_don_moi
+    FROM van_don
+    WHERE ma_van_don = NEW.ma_van_don;
+
+    -- Kiểm tra vượt tải trọng
+    IF (v_tong_trong_luong_hien_tai + v_trong_luong_don_moi) > v_tai_trong_xe THEN
+        RAISE EXCEPTION 'Xếp hàng quá tải trọng xe! Xe tải trọng %kg, đã xếp %kg, đơn mới nặng %kg.',
+            v_tai_trong_xe, v_tong_trong_luong_hien_tai, v_trong_luong_don_moi;
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER t_kiem_tra_tai_trong_xe
+BEFORE INSERT OR UPDATE ON chi_tiet_chang
+FOR EACH ROW
+EXECUTE FUNCTION trg_kiem_tra_tai_trong_xe();
 
 
 -- ==============================================================================
