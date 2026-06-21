@@ -232,6 +232,7 @@ CREATE OR REPLACE FUNCTION fn_tinh_cuoc_van_chuyen(
     p_chieu_dai_cm REAL,
     p_chieu_rong_cm REAL,
     p_chieu_cao_cm REAL,
+    p_so_kien INT,
     OUT r_tong_truoc_thue NUMERIC(12,2),
     OUT r_thue NUMERIC(12,2),
     OUT r_tong_tien NUMERIC(12,2)
@@ -258,8 +259,8 @@ BEGIN
     -- 3. Trọng lượng tính cước là giá trị lớn nhất giữa trọng lượng thực tế và trọng lượng quy đổi
     v_trong_luong_tinh_cuoc := GREATEST(p_trong_luong_kg, v_trong_luong_the_tich);
 
-    -- 4. Giá trước thuế = Giá cơ bản + (Trọng lượng tính cước * Phụ thu 5,000đ/kg)
-    r_tong_truoc_thue := v_gia_co_ban + (v_trong_luong_tinh_cuoc * 5000.00);
+    -- 4. Giá trước thuế = Giá cơ bản + (Trọng lượng tính cước * Phụ thu 5,000đ/kg) + Phụ phí kiện hàng phát sinh (5,000đ từ kiện thứ 2)
+    r_tong_truoc_thue := v_gia_co_ban + (v_trong_luong_tinh_cuoc * 5000.00) + (GREATEST(COALESCE(p_so_kien, 1) - 1, 0) * 5000.00);
     r_thue := r_tong_truoc_thue * 0.10; -- VAT 10%
     r_tong_tien := r_tong_truoc_thue + r_thue;
 END;
@@ -312,7 +313,7 @@ DECLARE
 BEGIN
     SELECT r_tong_truoc_thue, r_thue, r_tong_tien
     INTO v_tong_truoc_thue, v_thue, v_tong_tien
-    FROM fn_tinh_cuoc_van_chuyen(NEW.ma_loai_dich_vu, NEW.trong_luong_kg, NEW.chieu_dai_cm, NEW.chieu_rong_cm, NEW.chieu_cao_cm);
+    FROM fn_tinh_cuoc_van_chuyen(NEW.ma_loai_dich_vu, NEW.trong_luong_kg, NEW.chieu_dai_cm, NEW.chieu_rong_cm, NEW.chieu_cao_cm, NEW.so_kien);
 
     INSERT INTO hoa_don (ma_van_don, ma_khach_hang, tong_truoc_thue, thue, tong_tien, trang_thai, han_thanh_toan, ngay_tao)
     VALUES (NEW.ma_van_don, NEW.ma_khach_hang, v_tong_truoc_thue, v_thue, v_tong_tien, 'chua_thanh_toan', (NEW.ngay_tao::date + 7), NEW.ngay_tao);

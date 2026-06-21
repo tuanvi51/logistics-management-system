@@ -226,8 +226,8 @@ Quản lý dòng tiền, thuế và trạng thái công nợ đối soát của 
 Nhằm đáp ứng yêu cầu nâng cao về tự động hóa nghiệp vụ và tối ưu hóa hiệu năng, hệ thống tích hợp thêm các cấu trúc hàm thủ tục, trigger, view và chỉ mục index dưới đây:
 
 ### 1. Hàm thủ tục lưu trữ (Stored Functions)
-*   `fn_tinh_cuoc_van_chuyen(ma_loai_dich_vu, trong_luong_kg, chieu_dai_cm, chieu_rong_cm, chieu_cao_cm)`: 
-    *   *Mục đích:* Tự động tính cước dựa trên biểu giá cơ bản và trọng lượng tính cước (sử dụng trọng lượng thực tế hoặc quy đổi thể tích theo công thức chuẩn logistics `(dài * rộng * cao) / 5000` tùy theo giá trị nào lớn hơn).
+*   `fn_tinh_cuoc_van_chuyen(ma_loai_dich_vu, trong_luong_kg, chieu_dai_cm, chieu_rong_cm, chieu_cao_cm, so_kien)`: 
+    *   *Mục đích:* Tự động tính cước dựa trên biểu giá cơ bản, trọng lượng tính cước (sử dụng trọng lượng thực tế hoặc quy đổi thể tích theo công thức chuẩn logistics `(dài * rộng * cao) / 5000` tùy theo giá trị nào lớn hơn) và phụ phí kiện hàng bổ sung (5,000đ cho mỗi kiện từ kiện thứ 2 trở đi).
     *   *Kết quả đầu ra:* Gồm tiền cước trước thuế, tiền thuế VAT (10%), và tổng cộng tiền phải trả đã bao gồm thuế.
 
 ### 2. Trình kích hoạt tự động (Triggers)

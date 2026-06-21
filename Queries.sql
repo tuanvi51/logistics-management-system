@@ -158,7 +158,7 @@ ORDER BY tong_tien_hoa_don DESC;
 -- ==============================================================================
 
 -- 1. Thử nghiệm Trigger 1 & 3: Tự động tính cước, sinh hóa đơn và hành trình khi tạo Vận đơn mới
--- Chúng ta chèn một vận đơn mới (kích thước: 30x20x15 cm, nặng 2kg, loại dịch vụ Nhanh).
+-- 1a. Vận đơn 1 kiện (so_kien = 1)
 INSERT INTO van_don (ma_theo_doi, ma_khach_hang, dia_chi_gui, dia_chi_nhan, ma_loai_dich_vu, trang_thai, trong_luong_kg, chieu_dai_cm, chieu_rong_cm, chieu_cao_cm, gia_tri_khai_bao, sdt_nguoi_nhan, so_kien)
 VALUES (
     'VĐ-TEST-TRIGGER-001',
@@ -173,11 +173,34 @@ VALUES (
     1
 );
 
+-- 1b. Vận đơn 3 kiện (so_kien = 3) để thử nghiệm tính thêm phụ phí kiện hàng vượt trội
+INSERT INTO van_don (ma_theo_doi, ma_khach_hang, dia_chi_gui, dia_chi_nhan, ma_loai_dich_vu, trang_thai, trong_luong_kg, chieu_dai_cm, chieu_rong_cm, chieu_cao_cm, gia_tri_khai_bao, sdt_nguoi_nhan, so_kien)
+VALUES (
+    'VĐ-TEST-TRIGGER-002',
+    (SELECT ma_khach_hang FROM khach_hang LIMIT 1),
+    '123 Đường Láng, Hà Nội',
+    '789 Nguyễn Huệ, TP. HCM',
+    (SELECT ma_loai_dich_vu FROM loai_dich_vu WHERE ten_loai = 'Chuyển Phát Nhanh'),
+    'cho_xu_ly',
+    2.00, 30.0, 20.0, 15.0,
+    1000000.00,
+    '0900000001',
+    3
+);
+
 -- => KIỂM TRA: Hóa đơn có được tự động tính tiền và chèn vào bảng hoa_don không?
-SELECT * FROM hoa_don WHERE ma_van_don = (SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-TEST-TRIGGER-001');
+-- (VĐ-TEST-TRIGGER-001 không có phụ cước, VĐ-TEST-TRIGGER-002 có thêm 10,000đ phụ phí cho 2 kiện vượt thêm)
+SELECT v.ma_theo_doi, v.so_kien, h.tong_truoc_thue, h.thue, h.tong_tien, h.trang_thai
+FROM hoa_don h
+JOIN van_don v ON h.ma_van_don = v.ma_van_don
+WHERE v.ma_theo_doi IN ('VĐ-TEST-TRIGGER-001', 'VĐ-TEST-TRIGGER-002');
 
 -- => KIỂM TRA: Sự kiện theo dõi timeline có tự động chèn trạng thái 'da_tiep_nhan' không?
-SELECT * FROM su_kien_theo_doi WHERE ma_van_don = (SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-TEST-TRIGGER-001');
+SELECT s.ma_su_kien, v.ma_theo_doi, s.trang_thai, s.mo_ta_vi_tri, s.ghi_chu
+FROM su_kien_theo_doi s
+JOIN van_don v ON s.ma_van_don = v.ma_van_don
+WHERE v.ma_theo_doi IN ('VĐ-TEST-TRIGGER-001', 'VĐ-TEST-TRIGGER-002');
+
 
 
 -- 2. Thử nghiệm Trigger 2 & 3: Tự động ghi nhận ngay_giao_thuc_te và sự kiện timeline khi cập nhật 'da_giao'
