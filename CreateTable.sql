@@ -1,5 +1,9 @@
 -- ==============================================================================
--- 0. TẠO HÀM MÔ PHỎNG UUID v7 (Khắc phục lỗi cho PostgreSQL phiên bản cũ)
+-- 0. KHỞI TẠO HÀM PHÁT SINH MÃ ĐỊNH DANH ĐỘC NHẤT TOÀN CẦU UUID PHIÊN BẢN 7 (UUIDv7)
+-- Mục đích: Đảm bảo tính tương thích ngược cho các phiên bản PostgreSQL trước phiên bản 17.
+--           UUIDv7 kết hợp mốc thời gian (timestamp) ở các bit trọng số cao, giúp duy trì
+--           thứ tự sắp xếp theo trình tự thời gian khởi tạo, tối ưu hóa cấu trúc cây B-Tree
+--           của các chỉ mục (indexes) và nâng cao hiệu năng chèn dữ liệu.
 -- ==============================================================================
 CREATE OR REPLACE FUNCTION uuid_generate_v7()
 RETURNS uuid
@@ -66,7 +70,8 @@ CREATE TYPE dm_trang_thai_phuong_tien AS ENUM ('san_sang', 'bao_tri', 'dang_su_d
 CREATE TYPE dm_trang_thai_tai_xe AS ENUM ('san_sang', 'dang_giao_hang', 'nghi_phep');
 CREATE TYPE dm_trang_thai_hoa_don AS ENUM ('chua_thanh_toan', 'da_thanh_toan', 'qua_han');
 
--- (Lưu ý: Đảm bảo mày đã chạy hàm tạo uuid_generate_v7() trước đó nếu dùng PG < 17)
+-- Lưu ý: Hàm sinh khóa chính mặc định là uuid_generate_v7() đã được định nghĩa tại Phần 0.
+-- Đối với PostgreSQL phiên bản 17 trở lên, có thể thay thế bằng hàm hệ thống gen_random_uuid().
 
 -- ==========================================
 -- 3. TẠO CÁC BẢNG CỐT LÕI
@@ -222,10 +227,23 @@ CREATE TABLE hoa_don (
 );
 
 -- ==============================================================================
+-- ==============================================================================
 -- 6. HÀM VÀ THỦ TỤC LƯU TRỮ (STORED FUNCTIONS & PROCEDURES)
 -- ==============================================================================
 
--- Hàm tự động tính toán cước phí vận chuyển dựa trên gói dịch vụ và kích thước/trọng lượng
+-- ------------------------------------------------------------------------------
+-- HÀM LƯU TRỮ (STORED FUNCTION): fn_tinh_cuoc_van_chuyen
+-- Ý nghĩa nghiệp vụ: Tự động hóa tính toán cước phí bưu gửi và thuế VAT.
+-- Logic nghiệp vụ:
+--   1. Quy đổi thể tích vật lý sang trọng lượng quy đổi theo chuẩn IATA:
+--      Trọng lượng quy đổi (kg) = (Chiều dài * Chiều rộng * Chiều cao) / 5000
+--   2. Trọng lượng tính cước = Giá trị lớn nhất (GREATEST) giữa thực tế và quy đổi.
+--   3. Cước phí trước thuế = Cước cơ bản + Trọng lượng tính cước * 5000 VND (phụ phí)
+--      + Phụ phí kiện hàng phát sinh (5,000 VNĐ cho mỗi kiện từ kiện thứ 2 trở đi).
+--   4. Thuế VAT áp dụng cố định mức 10%.
+-- Tham số đầu vào: p_ma_loai_dich_vu, p_trong_luong_kg, kích thước cm, p_so_kien.
+-- Tham số đầu ra: r_tong_truoc_thue, r_thue, r_tong_tien.
+-- ------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION fn_tinh_cuoc_van_chuyen(
     p_ma_loai_dich_vu UUID,
     p_trong_luong_kg NUMERIC,
@@ -243,30 +261,42 @@ DECLARE
     v_trong_luong_the_tich NUMERIC(10,2);
     v_trong_luong_tinh_cuoc NUMERIC(10,2);
 BEGIN
-    -- 1. Lấy giá cơ bản của dịch vụ
-    SELECT gia_co_ban INTO v_gia_co_ban FROM loai_dich_vu WHERE ma_loai_dich_vu = p_ma_loai_dich_vu;
+    -- Bước 1: Truy vấn đơn giá cơ bản của gói dịch vụ từ bảng danh mục
+    SELECT gia_co_ban INTO v_gia_co_ban 
+    FROM loai_dich_vu 
+    WHERE ma_loai_dich_vu = p_ma_loai_dich_vu;
+    
+    -- Xử lý ngoại lệ nếu mã loại dịch vụ không hợp lệ
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'Mã loại dịch vụ không tồn tại';
+        RAISE EXCEPTION 'Mã loại dịch vụ không tồn tại trên hệ thống.';
     END IF;
 
-    -- 2. Tính trọng lượng quy đổi thể tích (dài * rộng * cao) / 5000 (chuẩn quy đổi logistics)
+    -- Bước 2: Tính toán trọng lượng quy đổi thể tích theo tiêu chuẩn hàng không quốc tế IATA
     IF p_chieu_dai_cm IS NOT NULL AND p_chieu_rong_cm IS NOT NULL AND p_chieu_cao_cm IS NOT NULL THEN
         v_trong_luong_the_tich := (p_chieu_dai_cm * p_chieu_rong_cm * p_chieu_cao_cm) / 5000.0;
     ELSE
         v_trong_luong_the_tich := 0;
     END IF;
 
-    -- 3. Trọng lượng tính cước là giá trị lớn nhất giữa trọng lượng thực tế và trọng lượng quy đổi
+    -- Bước 3: Xác định trọng lượng tính cước bằng cách lấy giá trị lớn hơn giữa thực tế và quy đổi
     v_trong_luong_tinh_cuoc := GREATEST(p_trong_luong_kg, v_trong_luong_the_tich);
 
-    -- 4. Giá trước thuế = Giá cơ bản + (Trọng lượng tính cước * Phụ thu 5,000đ/kg) + Phụ phí kiện hàng phát sinh (5,000đ từ kiện thứ 2)
+    -- Bước 4: Tính toán cước phí chi tiết (Cước cơ bản + Phụ phí theo trọng lượng + Phụ phí kiện phát sinh từ kiện thứ 2)
     r_tong_truoc_thue := v_gia_co_ban + (v_trong_luong_tinh_cuoc * 5000.00) + (GREATEST(COALESCE(p_so_kien, 1) - 1, 0) * 5000.00);
-    r_thue := r_tong_truoc_thue * 0.10; -- VAT 10%
+    r_thue := r_tong_truoc_thue * 0.10; -- Thuế suất giá trị gia tăng mặc định 10%
     r_tong_tien := r_tong_truoc_thue + r_thue;
 END;
 $$ LANGUAGE plpgsql;
 
--- Thủ tục tự động cập nhật định vị GPS của xe và đồng bộ mốc sự kiện hành trình cho các đơn hàng trên xe
+-- ------------------------------------------------------------------------------
+-- THỦ TỤC LƯU TRỮ (STORED PROCEDURE): sp_cap_nhat_vi_tri_xe
+-- Ý nghĩa nghiệp vụ: Đồng bộ tọa độ GPS phương tiện và cập nhật timeline hành trình bưu gửi.
+-- Logic xử lý:
+--   1. Cập nhật tọa độ (Vĩ độ, Kinh độ) và lan_cap_nhat_cuoi của xe tải.
+--   2. Truy vết các chặng vận chuyển (chang_van_chuyen) đang di chuyển của xe này.
+--   3. Thêm mới lịch sử sự kiện 'dang_trung_chuyen' cho các vận đơn xếp trên xe.
+-- Tham số đầu vào: p_ma_phuong_tien, p_vi_do/p_kinh_do GPS, p_mo_ta_vi_tri.
+-- ------------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE sp_cap_nhat_vi_tri_xe(
     p_ma_phuong_tien UUID,
     p_vi_do DOUBLE PRECISION,
@@ -275,14 +305,15 @@ CREATE OR REPLACE PROCEDURE sp_cap_nhat_vi_tri_xe(
 )
 AS $$
 BEGIN
-    -- 1. Cập nhật vị trí hiện tại của xe
+    -- Bước 1: Cập nhật tọa độ địa lý mới nhất của phương tiện và ghi nhận mốc thời gian cập nhật cuối
     UPDATE phuong_tien
     SET vi_do_hien_tai = p_vi_do,
         kinh_do_hien_tai = p_kinh_do,
         lan_cap_nhat_cuoi = CURRENT_TIMESTAMP
     WHERE ma_phuong_tien = p_ma_phuong_tien;
 
-    -- 2. Tự động ghi nhận sự kiện trung chuyển mới cho tất cả các đơn hàng đang có trên xe ở các chặng đang di chuyển
+    -- Bước 2: Truy vết toàn bộ vận đơn thuộc các chặng xe đang di chuyển của phương tiện này,
+    --         sau đó thực hiện thêm mới hàng loạt lịch sử sự kiện với trạng thái 'dang_trung_chuyen'
     INSERT INTO su_kien_theo_doi (ma_van_don, trang_thai, vi_do, kinh_do, mo_ta_vi_tri, thoi_gian_su_kien, ghi_chu)
     SELECT 
         ct.ma_van_don,
@@ -299,11 +330,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+
 -- ==============================================================================
--- 7. TRÌNH KÍCH HOẠT (TRIGGERS)
+-- 7. HỆ THỐNG TRÌNH KÍCH HOẠT (TRIGGERS)
 -- ==============================================================================
 
--- Trigger 1: Tự động tính cước và tạo hóa đơn (hoa_don) khi tạo vận đơn mới (van_don)
+-- ------------------------------------------------------------------------------
+-- TRIGGER 1: t_tu_dong_tao_hoa_don (AFTER INSERT ON van_don)
+-- Ý nghĩa nghiệp vụ: Tự động hóa quy trình kế toán tài chính. Khi vận đơn chèn mới,
+--                   kích hoạt tính cước phí và tạo hóa đơn 'chua_thanh_toan' (hạn 7 ngày).
+-- ------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION trg_tu_dong_tao_hoa_don()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -311,10 +347,12 @@ DECLARE
     v_thue NUMERIC(12,2);
     v_tong_tien NUMERIC(12,2);
 BEGIN
+    -- Gọi hàm lưu trữ tính cước phí truyền vào các thuộc tính vật lý của bưu gửi mới (NEW)
     SELECT r_tong_truoc_thue, r_thue, r_tong_tien
     INTO v_tong_truoc_thue, v_thue, v_tong_tien
     FROM fn_tinh_cuoc_van_chuyen(NEW.ma_loai_dich_vu, NEW.trong_luong_kg, NEW.chieu_dai_cm, NEW.chieu_rong_cm, NEW.chieu_cao_cm, NEW.so_kien);
 
+    -- Tự động khởi tạo hóa đơn tài chính liên kết trực tiếp với vận đơn vừa tạo
     INSERT INTO hoa_don (ma_van_don, ma_khach_hang, tong_truoc_thue, thue, tong_tien, trang_thai, han_thanh_toan, ngay_tao)
     VALUES (NEW.ma_van_don, NEW.ma_khach_hang, v_tong_truoc_thue, v_thue, v_tong_tien, 'chua_thanh_toan', (NEW.ngay_tao::date + 7), NEW.ngay_tao);
 
@@ -328,12 +366,18 @@ FOR EACH ROW
 EXECUTE FUNCTION trg_tu_dong_tao_hoa_don();
 
 
--- Trigger 2: Tự động cập nhật ngay_giao_thuc_te khi vận đơn đổi sang trạng thái 'da_giao'
+-- ------------------------------------------------------------------------------
+-- TRIGGER 2: t_cap_nhat_ngay_giao (BEFORE UPDATE ON van_don)
+-- Ý nghĩa nghiệp vụ: Kiểm soát thời gian giao hàng. Khi trạng thái chuyển sang 'da_giao',
+--                   tự điền ngay_giao_thuc_te = CURRENT_TIMESTAMP. Trả về NULL nếu đổi ngược lại.
+-- ------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION trg_cap_nhat_ngay_giao()
 RETURNS TRIGGER AS $$
 BEGIN
+    -- Kiểm tra điều kiện chuyển đổi trạng thái sang 'da_giao'
     IF NEW.trang_thai = 'da_giao' AND (OLD.trang_thai IS NULL OR OLD.trang_thai != 'da_giao') THEN
         NEW.ngay_giao_thuc_te := CURRENT_TIMESTAMP;
+    -- Nếu trạng thái bị chuyển ngược từ 'da_giao' sang trạng thái khác, xóa mốc thời gian giao thực tế
     ELSIF NEW.trang_thai != 'da_giao' AND OLD.trang_thai = 'da_giao' THEN
         NEW.ngay_giao_thuc_te := NULL;
     END IF;
@@ -347,7 +391,11 @@ FOR EACH ROW
 EXECUTE FUNCTION trg_cap_nhat_ngay_giao();
 
 
--- Trigger 3: Tự động ghi vết hành trình (su_kien_theo_doi) khi trạng thái đơn hàng thay đổi
+-- ------------------------------------------------------------------------------
+-- TRIGGER 3: t_tu_dong_ghi_su_kien (AFTER INSERT OR UPDATE OF trang_thai ON van_don)
+-- Ý nghĩa nghiệp vụ: Đồng bộ timeline bưu gửi. Tự động ánh xạ và chèn sự kiện lịch sử
+--                   vào su_kien_theo_doi mỗi khi trạng thái vận đơn thay đổi.
+-- ------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION trg_tu_dong_ghi_su_kien()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -355,7 +403,7 @@ DECLARE
     v_mo_ta_vi_tri VARCHAR(300);
     v_ghi_chu TEXT;
 BEGIN
-    -- Ánh xạ trạng thái vận đơn sang trạng thái hành trình
+    -- Ánh xạ các trạng thái nghiệp vụ của vận đơn sang trạng thái hành trình theo dõi bưu gửi
     IF NEW.trang_thai = 'cho_xu_ly' THEN
         v_trang_thai_td := 'da_tiep_nhan';
         v_mo_ta_vi_tri := 'Hệ thống tiếp nhận';
@@ -380,7 +428,7 @@ BEGIN
         RETURN NEW;
     END IF;
 
-    -- Chỉ ghi nhận sự kiện nếu trạng thái có sự thay đổi thực sự
+    -- Chỉ thực hiện ghi nhận sự kiện nếu đây là hành động chèn mới (INSERT) hoặc có thay đổi trạng thái thực sự
     IF (TG_OP = 'INSERT') OR (OLD.trang_thai IS NULL OR OLD.trang_thai != NEW.trang_thai) THEN
         INSERT INTO su_kien_theo_doi (ma_van_don, trang_thai, vi_do, kinh_do, mo_ta_vi_tri, thoi_gian_su_kien, ghi_chu)
         VALUES (NEW.ma_van_don, v_trang_thai_td, NULL, NULL, v_mo_ta_vi_tri, CURRENT_TIMESTAMP, v_ghi_chu);
@@ -397,10 +445,14 @@ EXECUTE FUNCTION trg_tu_dong_ghi_su_kien();
 
 
 -- ==============================================================================
--- 8. KHUNG NHÌN (VIEWS)
+-- 8. KHUNG NHÌN BÁO CÁO (VIEWS)
 -- ==============================================================================
 
--- View 1: Chi tiết hành trình chặng của đơn hàng (Đơn giản hóa câu lệnh truy vết JOIN)
+-- ------------------------------------------------------------------------------
+-- KHUNG NHÌN BÁO CÁO (VIEW): v_hanh_trinh_chi_tiet
+-- Ý nghĩa nghiệp vụ: Hợp nhất lịch sử chặng vận tải của bưu gửi thông qua liên kết
+--                   vận đơn, chặng, xe tải, tài xế và bưu cục xuất phát/tập kết.
+-- ------------------------------------------------------------------------------
 CREATE OR REPLACE VIEW v_hanh_trinh_chi_tiet AS
 SELECT 
     v.ma_theo_doi,
@@ -422,7 +474,11 @@ LEFT JOIN kho k_den ON c.ma_kho_dich = k_den.ma_kho
 LEFT JOIN phuong_tien p ON c.ma_phuong_tien = p.ma_phuong_tien
 LEFT JOIN tai_xe t ON c.ma_tai_xe = t.ma_tai_xe;
 
--- View 2: Tổng hợp báo cáo tài chính & doanh thu đối soát theo khách hàng
+-- ------------------------------------------------------------------------------
+-- KHUNG NHÌN BÁO CÁO (VIEW): v_bao_cao_doanh_thu_khach_hang
+-- Ý nghĩa nghiệp vụ: Đối soát tài chính. Thống kê tổng doanh thu (chưa thuế, VAT, sau thuế)
+--                   và cơ cấu hóa đơn thanh toán (đã trả, chưa trả, quá hạn) theo từng khách hàng.
+-- ------------------------------------------------------------------------------
 CREATE OR REPLACE VIEW v_bao_cao_doanh_thu_khach_hang AS
 SELECT 
     k.ma_khach_hang,
@@ -442,13 +498,18 @@ GROUP BY k.ma_khach_hang, k.ho_ten, k.ten_cong_ty, k.loai_khach_hang;
 
 
 -- ==============================================================================
--- 9. CHỈ MỤC TỐI ƯU HIỆU NĂNG (INDEXES)
+-- 9. CHỈ MỤC TỐI ƯU HÓA HIỆU NĂNG (INDEXES)
 -- ==============================================================================
 
--- Tối ưu hóa các phép toán JOIN trên khóa ngoại
+-- ------------------------------------------------------------------------------
+-- CHỈ MỤC TỐI ƯU HÓA HIỆU NĂNG TRUY VẤN (INDEXES)
+-- Ý nghĩa kỹ thuật: Cấu trúc cây B-Tree giúp tối ưu hóa phép nối JOIN và mệnh đề sắp xếp.
+--   - idx_van_don_khach_hang: Tăng tốc truy xuất/JOIN vận đơn theo khách hàng.
+--   - idx_hoa_don_khach_hang: Tăng tốc truy xuất/JOIN hóa đơn theo khách hàng.
+--   - idx_chi_tiet_chang_van_don: Tối ưu phép nối Nhiều-Nhiều (N:M) giữa đơn hàng và chặng xe.
+--   - idx_su_kien_thoi_gian: Triệt tiêu chi phí sắp xếp (Sort Cost) theo thời gian của timeline.
+-- ------------------------------------------------------------------------------
 CREATE INDEX idx_van_don_khach_hang ON van_don(ma_khach_hang);
 CREATE INDEX idx_hoa_don_khach_hang ON hoa_don(ma_khach_hang);
 CREATE INDEX idx_chi_tiet_chang_van_don ON chi_tiet_chang(ma_van_don);
-
--- Tối ưu hóa việc sắp xếp timeline sự kiện hành trình
-CREATE INDEX idx_su_kien_thoi_gian ON su_kien_theo_doi(thoi_gian_su_kien);
+CREATE INDEX idx_su_kien_thoi_gian ON su_kien_theo_doi(thoi_gian_su_kien);

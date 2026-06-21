@@ -15,9 +15,9 @@ SELECT
     s.mo_ta_vi_tri,
     s.ghi_chu
 FROM van_don v
-JOIN su_kien_theo_doi s ON v.ma_van_don = s.ma_van_don
-WHERE v.ma_theo_doi = 'VĐ-HN-DN-003'
-ORDER BY s.thoi_gian_su_kien ASC;
+JOIN su_kien_theo_doi s ON v.ma_van_don = s.ma_van_don -- Phép liên kết nội (INNER JOIN) biểu diễn mối quan hệ 1-N
+WHERE v.ma_theo_doi = 'VĐ-HN-DN-003'                  -- Lọc theo mã theo dõi duy nhất
+ORDER BY s.thoi_gian_su_kien ASC;                     -- Đảm bảo trình tự thời gian tuyến tính tăng dần
 
 
 -- ==============================================================================
@@ -36,7 +36,7 @@ SELECT
     so_hoa_don_chua_tra,
     so_hoa_don_qua_han
 FROM v_bao_cao_doanh_thu_khach_hang
-ORDER BY tong_doanh_thu_da_thue DESC;
+ORDER BY tong_doanh_thu_da_thue DESC; -- Định vị các đối tác mang lại giá trị thương mại lớn nhất lên hàng đầu
 
 
 -- ==============================================================================
@@ -55,7 +55,7 @@ SELECT
     thoi_gian_den
 FROM v_hanh_trinh_chi_tiet
 WHERE ma_theo_doi = 'VĐ-HN-DN-003'
-ORDER BY thoi_gian_khoi_hanh ASC;
+ORDER BY thoi_gian_khoi_hanh ASC; -- Sắp xếp lộ trình di chuyển theo trình tự các chặng kế tiếp nhau
 
 
 -- ==============================================================================
@@ -154,10 +154,15 @@ ORDER BY tong_tien_hoa_don DESC;
 
 
 -- ==============================================================================
--- PHẦN III: KỊCH BẢN KIỂM THỬ TỰ ĐỘNG HÓA NGHIỆP VỤ (CORRECTNESS TEST-CASES)
+-- KỊCH BẢN KIỂM THỬ TỰ ĐỘNG HÓA NGHIỆP VỤ (CORRECTNESS TEST-CASES)
 -- ==============================================================================
 
--- 1. Thử nghiệm Trigger 1 & 3: Tự động tính cước, sinh hóa đơn và hành trình khi tạo Vận đơn mới
+-- ------------------------------------------------------------------------------
+-- KỊCH BẢN 1: Kiểm thử Trigger t_tu_dong_tao_hoa_don & t_tu_dong_ghi_su_kien
+-- Mục tiêu: Xác thực khả năng tự động tính cước phí bưu gửi bằng cách quy đổi thể tích theo IATA,
+--           tự động khởi tạo hóa đơn chưa thanh toán trong vòng 7 ngày, và tự động ghi nhận
+--           sự kiện khởi tạo hành trình 'da_tiep_nhan' khi thêm mới bản ghi vận đơn.
+-- ------------------------------------------------------------------------------
 -- 1a. Vận đơn 1 kiện (so_kien = 1)
 INSERT INTO van_don (ma_theo_doi, ma_khach_hang, dia_chi_gui, dia_chi_nhan, ma_loai_dich_vu, trang_thai, trong_luong_kg, chieu_dai_cm, chieu_rong_cm, chieu_cao_cm, gia_tri_khai_bao, sdt_nguoi_nhan, so_kien)
 VALUES (
@@ -188,46 +193,44 @@ VALUES (
     3
 );
 
--- => KIỂM TRA: Hóa đơn có được tự động tính tiền và chèn vào bảng hoa_don không?
+-- => KIỂM TRA 1.1: Hóa đơn tài chính liên đới tự động khởi tạo trong bảng hoa_don
 -- (VĐ-TEST-TRIGGER-001 không có phụ cước, VĐ-TEST-TRIGGER-002 có thêm 10,000đ phụ phí cho 2 kiện vượt thêm)
 SELECT v.ma_theo_doi, v.so_kien, h.tong_truoc_thue, h.thue, h.tong_tien, h.trang_thai
 FROM hoa_don h
 JOIN van_don v ON h.ma_van_don = v.ma_van_don
 WHERE v.ma_theo_doi IN ('VĐ-TEST-TRIGGER-001', 'VĐ-TEST-TRIGGER-002');
 
--- => KIỂM TRA: Sự kiện theo dõi timeline có tự động chèn trạng thái 'da_tiep_nhan' không?
+-- => KIỂM TRA 1.2: Bản ghi dòng thời gian đầu tiên tự động ghi nhận trong bảng su_kien_theo_doi
 SELECT s.ma_su_kien, v.ma_theo_doi, s.trang_thai, s.mo_ta_vi_tri, s.ghi_chu
 FROM su_kien_theo_doi s
 JOIN van_don v ON s.ma_van_don = v.ma_van_don
 WHERE v.ma_theo_doi IN ('VĐ-TEST-TRIGGER-001', 'VĐ-TEST-TRIGGER-002');
 
 
-
--- 2. Thử nghiệm Trigger 2 & 3: Tự động ghi nhận ngay_giao_thuc_te và sự kiện timeline khi cập nhật 'da_giao'
+-- ------------------------------------------------------------------------------
+-- KỊCH BẢN 2: Kiểm thử Trigger t_cap_nhat_ngay_giao & t_tu_dong_ghi_su_kien khi hoàn tất giao hàng
+-- Mục tiêu: Xác thực khi cập nhật trạng thái vận đơn sang 'da_giao', trigger BEFORE UPDATE sẽ
+--           tự động ghi nhận mốc thời gian giao hàng thực tế bằng mốc thời gian hệ thống và
+--           trigger AFTER UPDATE sẽ tự động sinh thêm sự kiện timeline hành trình với mô tả địa điểm nhận hàng.
+-- ------------------------------------------------------------------------------
 UPDATE van_don 
 SET trang_thai = 'da_giao' 
 WHERE ma_theo_doi = 'VĐ-TEST-TRIGGER-001';
 
--- => KIỂM TRA: Cột ngay_giao_thuc_te của đơn hàng có tự động cập nhật mốc thời gian NOW() không?
+-- => KIỂM TRA 2.1: Mốc thời gian giao hàng thực tế (ngay_giao_thuc_te) tự động ghi nhận
 SELECT ma_theo_doi, trang_thai, ngay_giao_thuc_te FROM van_don WHERE ma_theo_doi = 'VĐ-TEST-TRIGGER-001';
 
--- => KIỂM TRA: Có tự động sinh ra sự kiện timeline trạng thái 'da_giao' tại địa chỉ nhận không?
+-- => KIỂM TRA 2.2: Dòng lịch sử sự kiện mới tự động chèn vào timeline với trạng thái 'da_giao'
 SELECT * FROM su_kien_theo_doi WHERE ma_van_don = (SELECT ma_van_don FROM van_don WHERE ma_theo_doi = 'VĐ-TEST-TRIGGER-001') ORDER BY thoi_gian_su_kien ASC;
 
 
--- 3. Thử nghiệm Stored Procedure: sp_cap_nhat_vi_tri_xe
--- Nghiệp vụ: Xe đang chạy (ví dụ biển số '51D-987.65') gửi thông tin GPS hiện tại về hệ thống.
--- Hệ thống cập nhật GPS cho xe và tự động sinh sự kiện 'dang_trung_chuyen' cho các đơn hàng trên xe.
--- Trước hết, xem chặng đang chạy của xe này chở những đơn hàng nào:
-SELECT v.ma_theo_doi, ct.trang_thai_quet_ma
-FROM chang_van_chuyen c
-JOIN chi_tiet_chang ct ON c.ma_chang = ct.ma_chang
-JOIN van_don v ON ct.ma_van_don = v.ma_van_don
-WHERE c.ma_phuong_tien = (SELECT ma_phuong_tien FROM phuong_tien WHERE bien_so = '51D-987.65')
-  AND c.trang_thai = 'dang_di_chuyen';
-
--- Gọi Procedure cập nhật tọa độ tại Ngã ba Đồng Lộc (Hà Tĩnh)
--- (Sử dụng khối lệnh DO để truyền tham số từ câu truy vấn con do PostgreSQL không hỗ trợ subquery trực tiếp trong CALL)
+-- ------------------------------------------------------------------------------
+-- KỊCH BẢN 3: Kiểm thử thủ tục lưu trữ sp_cap_nhat_vi_tri_xe
+-- Mục tiêu: Xác thực khả năng cập nhật định vị GPS phương tiện và tự động đồng bộ hành trình
+--           dưới dạng sự kiện 'dang_trung_chuyen' cho mọi vận đơn hiện đang được xếp trên phương tiện đó.
+-- Lưu ý kỹ thuật: Do PostgreSQL không hỗ trợ truyền biểu thức lồng vào lệnh CALL trực tiếp,
+--                 ta thực hiện bao bọc thủ tục bằng khối mã lệnh DO $$ ... $$ dùng biến tạm.
+-- ------------------------------------------------------------------------------
 DO $$
 DECLARE
     v_xe_id UUID;
@@ -236,11 +239,11 @@ BEGIN
     CALL sp_cap_nhat_vi_tri_xe(v_xe_id, 18.4556::double precision, 105.7025::double precision, 'Ngã ba Đồng Lộc, Hà Tĩnh');
 END $$;
 
--- => KIỂM TRA: Vị trí xe tải đã được cập nhật thành công chưa?
+-- => KIỂM TRA 3.1: Kiểm tra cập nhật tọa độ thành công trên xe tải mục tiêu
 SELECT bien_so, vi_do_hien_tai, kinh_do_hien_tai, lan_cap_nhat_cuoi 
 FROM phuong_tien WHERE bien_so = '51D-987.65';
 
--- => KIỂM TRA: Đơn hàng trên xe đã tự động được thêm sự kiện timeline định vị chưa?
+-- => KIỂM TRA 3.2: Kiểm tra các vận đơn xếp trên chuyến xe tải này đã tự động cập nhật timeline GPS
 SELECT s.ma_van_don, v.ma_theo_doi, s.trang_thai, s.vi_do, s.kinh_do, s.mo_ta_vi_tri, s.thoi_gian_su_kien
 FROM su_kien_theo_doi s
 JOIN van_don v ON s.ma_van_don = v.ma_van_don
@@ -249,16 +252,22 @@ ORDER BY s.thoi_gian_su_kien DESC;
 
 
 -- ==============================================================================
--- PHẦN IV: ĐÁNH GIÁ HIỆU NĂNG TRUY VẤN VỚI CHỈ MỤC INDEX (PERFORMANCE EVALUATION)
--- Nghiệp vụ: Chạy giải thích chi tiết kế hoạch thực thi để chứng minh hiệu năng tối ưu
+-- ĐÁNH GIÁ HIỆU NĂNG TRUY VẤN VỚI CHỈ MỤC INDEX (PERFORMANCE EVALUATION)
 -- ==============================================================================
 
--- 1. Đánh giá hiệu năng truy vết hành trình đơn hàng (Query 3)
--- (Phép toán JOIN qua bảng trung gian chi_tiet_chang nhiều dòng sẽ được tối ưu nhờ Indexes)
+-- ------------------------------------------------------------------------------
+-- 1. Đánh giá hiệu năng truy vết hành trình đơn hàng chi tiết (Truy vấn VIEW v_hanh_trinh_chi_tiet)
+-- Giải thích kỹ thuật: Lệnh EXPLAIN ANALYZE được thực thi nhằm phân tích cây kế hoạch thực thi (Query Execution Plan)
+--                      của PostgreSQL. Kết quả sẽ biểu diễn thời gian thực thi thực tế (Execution Time)
+--                      và chứng minh chỉ mục idx_chi_tiet_chang_van_don được tối ưu hóa để loại bỏ Seq Scan.
+-- ------------------------------------------------------------------------------
 EXPLAIN ANALYZE
 SELECT * FROM v_hanh_trinh_chi_tiet WHERE ma_theo_doi = 'VĐ-HN-DN-003';
 
--- 2. Đánh giá hiệu năng báo cáo sự cố (Query 5)
+-- ------------------------------------------------------------------------------
+-- 2. Đánh giá hiệu năng truy vấn báo cáo sự cố nghiêm trọng (Truy vấn 5 lọc theo muc_do)
+-- Giải thích kỹ thuật: Phân tích hiệu năng quét chỉ mục lọc điều kiện trên tập dữ liệu sự cố.
+-- ------------------------------------------------------------------------------
 EXPLAIN ANALYZE
 SELECT 
     s.ma_su_co, v.ma_theo_doi, kh.ho_ten, s.loai_su_co, s.muc_do
